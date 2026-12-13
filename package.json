@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vercel dev",
+    "dev": "node dev-server.js",
+    "dev:vercel": "vercel dev",
     "build": "echo 'No build step required'"
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.0",
     "openai": "^4.56.0",
     "pg": "^8.23.0"
   }

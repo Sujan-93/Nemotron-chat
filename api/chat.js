@@ -1,5 +1,21 @@
 // api/chat.js  (Nemotron 3 Ultra, runs on Vercel)
 import OpenAI from 'openai';
+import { createHash } from 'node:crypto';
+import pg from 'pg';
+import { waitUntil } from '@vercel/functions';
+
+// Saves a finished answer, only if its question is still the last thing saved in that chat
+async function saveAnswer(key, save, answer) {
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (!url || key.length < 32 || !Number.isSafeInteger(save?.id) || !Number.isInteger(save.position)) return;
+  const pool = globalThis.__answerPool ||= new pg.Pool({ connectionString: url, max: 1, idleTimeoutMillis: 10000 });
+  await pool.query(
+    `INSERT INTO messages (owner, chat_id, position, role, content)
+     SELECT $1::text, $2::bigint, $3::int + 1, 'assistant', $4::text
+     WHERE EXISTS (SELECT 1 FROM messages WHERE owner = $1::text AND chat_id = $2::bigint AND position = $3::int AND role = 'user' AND content = $5::text)
+     ON CONFLICT DO NOTHING`,
+    [createHash('sha256').update(key).digest('hex'), save.id, save.position, answer, String(save.question)]);
+}
 
 const MODEL = 'nvidia/nemotron-3-ultra-550b-a55b';
 // Nemotron Ultra reads text only. Photos are first described by NVIDIA's Nemotron vision
@@ -41,8 +57,11 @@ const handler = async (request) => {
 
   const encoder = new TextEncoder();
   const readable = new ReadableStream({
-    async start(controller) {
-      const send = text => controller.enqueue(encoder.encode(`data: ${text}\n\n`));
+    start(controller) {
+      // waitUntil keeps this running even if the browser is closed
+      waitUntil((async () => {
+      let answer = '';
+      const send = text => { try { controller.enqueue(encoder.encode(`data: ${text}\n\n`)); } catch {} };
       try {
         // Photos are described first (the page shows "Reading your photo…")
         const prepared = [];
@@ -87,15 +106,21 @@ const handler = async (request) => {
         });
         for await (const chunk of stream) {
           const content = chunk.choices[0]?.delta?.content;
-          if (content) send(JSON.stringify(content));
+          if (content) { answer += content; send(JSON.stringify(content)); }
         }
-        if (results?.length) send(JSON.stringify('\n\n---\n**Sources**\n' + results.map(x => `- [${x.title.replace(/[\[\]]/g, '')}](${x.url})`).join('\n')));
+        if (results?.length) {
+          const sources = '\n\n---\n**Sources**\n' + results.map(x => `- [${x.title.replace(/[\[\]]/g, '')}](${x.url})`).join('\n');
+          answer += sources;
+          send(JSON.stringify(sources));
+        }
+        if (answer) await saveAnswer(request.headers.get('x-owner-key') || '', body.save, answer).catch(err => console.error('Save answer error:', err));
       } catch (err) {
         console.error('Chat error:', err);
         send(JSON.stringify({ error: err.message || 'Something went wrong' }));
       }
       send('[DONE]');
-      controller.close();
+      try { controller.close(); } catch {}
+      })());
     },
   });
   return new Response(readable, { headers: { ...corsHeaders(), 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } });

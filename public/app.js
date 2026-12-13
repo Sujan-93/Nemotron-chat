@@ -209,7 +209,7 @@ function show(chat) {
   scroller.scrollTop = scroller.scrollHeight;
   list();
   if (chat && !chat.messages) open(chat);
-  else refresh(chat);
+  else { refresh(chat); if (chat?.synced && !controller && chat.messages.at(-1)?.role === 'user') waitForAnswer(chat); }
 }
 async function open(chat) {
   note(column, 'Loading chat…');
@@ -245,6 +245,14 @@ function payload(messages) {
   }));
 }
 
+function waitForAnswer(chat) {
+  clearInterval(chat.timer);
+  let tries = 0;
+  Object.defineProperty(chat, 'timer', { writable: true, configurable: true, value: setInterval(() => {
+    if (++tries > 60 || !chats.includes(chat) || chat.messages?.at(-1)?.role !== 'user') return clearInterval(chat.timer);
+    if (current === chat && !controller) refresh(chat);
+  }, 5000) }); // not enumerable, so it is never saved
+}
 async function ask(text, items = []) {
   if (controller) return;
   const chat = current || { id: Date.now(), title: (text || items[0].name).slice(0, 48), messages: [] };
@@ -268,14 +276,18 @@ async function ask(text, items = []) {
     if (!chat.messages.includes(reply)) chat.messages.splice(chat.messages.indexOf(question) + 1, 0, reply);
     save(chat);
   };
-  addEventListener('pagehide', keep, { once: true });
+  const leave = () => { if (!chat.synced) keep(); }; // synced chats get the answer from the server
+  addEventListener('pagehide', leave, { once: true });
+  let started = false, finished = false, stopped = false;
   try {
+    await queue; // the question must be in the database before the server can add the answer
     const res = await fetch('/api/chat', {
       method: 'POST', signal: request.signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ think: $('think').getAttribute('aria-pressed') === 'true', web: $('web').getAttribute('aria-pressed') === 'true', now: new Date().toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long' }), messages: payload(chat.messages.slice(-19)) })
+      headers: { 'Content-Type': 'application/json', 'X-Owner-Key': owner },
+      body: JSON.stringify({ save: { id: chat.id, position: chat.messages.indexOf(question), question: question.content }, think: $('think').getAttribute('aria-pressed') === 'true', web: $('web').getAttribute('aria-pressed') === 'true', now: new Date().toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long' }), messages: payload(chat.messages.slice(-19)) })
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+    started = true;
     const reader = res.body.getReader(), decoder = new TextDecoder();
     let buffer = '';
     while (true) {
@@ -286,6 +298,7 @@ async function ask(text, items = []) {
       buffer = parts.pop();
       for (const part of parts) {
         const data = part.slice(6);
+        if (data === '[DONE]') finished = true;
         if (!part.startsWith('data: ') || data === '[DONE]') continue;
         const v = JSON.parse(data);
         if (typeof v !== 'string') {
@@ -300,13 +313,20 @@ async function ask(text, items = []) {
     }
     if (!answer) problem ||= 'No answer came back. Send your message again.';
   } catch (err) {
+    stopped = err.name === 'AbortError';
     problem = err.name === 'AbortError' ? 'Stopped.' : `Couldn’t get an answer: ${err.message}`;
   }
   cancelAnimationFrame(frame);
-  removeEventListener('pagehide', keep);
+  removeEventListener('pagehide', leave);
   if (controller === request) { controller = null; busy(false); }
   bot.classList.remove('thinking');
   const alive = chats.includes(chat);
+  if (alive && started && !finished && !stopped && chat.synced) {
+    // connection lost: leave the question in place and collect the answer later
+    if (answer) render(bot, answer, true); else bot.textContent = '';
+    note(bot, 'Connection lost. The server is still working; the answer will appear here.');
+    return waitForAnswer(chat);
+  }
   if (alive && answer) keep();
   if (alive && !answer) {
     chat.messages.splice(chat.messages.indexOf(question), 1);

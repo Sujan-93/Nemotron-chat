@@ -21,6 +21,7 @@ const MODEL = 'nvidia/nemotron-3-ultra-550b-a55b';
 // Nemotron Ultra reads text only. Photos are first described by NVIDIA's Nemotron vision
 // model (same NVIDIA key). If that fails and a Gemini key exists, Gemini is the backup.
 const VISION = 'nvidia/nemotron-nano-12b-v2-vl';
+const BACKUP = 'nvidia/nemotron-3-super-120b-a12b';
 
 const systemFor = (now, searched) => `You are Nemotron 3 Ultra, a language model developed by NVIDIA.
 Today is ${now} (the user's local date and time). Your training data ends before today, so you may not know about recent events, releases, prices or office-holders. Never say you cannot know the date; use the date above.
@@ -74,7 +75,10 @@ const handler = async (request) => {
         for (const m of history) {
           if (!m.images.length) { prepared.push({ role: m.role, content: m.content }); continue; }
           send(JSON.stringify({ status: 'Reading your photo…' }));
-          try { notes = await describe(m.content, m.images); }
+          try {
+            const parts = await Promise.all(m.images.map(image => describe(m.content, [image]))); // one photo per request
+            notes = parts.map((t, i) => `Image ${i + 1}:\n${t}`).join('\n\n');
+          }
           catch (err) { throw new Error(`Couldn’t read the photo: ${err.message}`); }
           prepared.push({ role: m.role, content: `${m.content}\n\n<photo_descriptions>\n${notes}\n</photo_descriptions>`.trim() });
         }
@@ -100,18 +104,32 @@ const handler = async (request) => {
         }
         send(JSON.stringify({ status: 'Thinking…' }));
 
-        const stream = await client.chat.completions.create({
-          model: MODEL,
-          messages: [{ role: 'system', content: systemFor(now, searched) }, ...prepared],
-          chat_template_kwargs: { enable_thinking: think === true },
-          temperature: think === true ? 0.6 : 0.3,
-          top_p: 0.95,
-          max_tokens: think === true ? 12000 : 8192,
-          stream: true,
-        }, { signal: limit });
-        for await (const chunk of stream) {
-          const content = chunk.choices[0]?.delta?.content;
-          if (content) { answer += content; send(JSON.stringify(content)); }
+        // If the big model stays silent for 60 seconds, a faster Nemotron model takes over
+        for (const model of [MODEL, BACKUP]) {
+          const silent = new AbortController();
+          const timer = setTimeout(() => silent.abort(), model === MODEL ? 60000 : 120000);
+          try {
+            const stream = await client.chat.completions.create({
+              model,
+              messages: [{ role: 'system', content: systemFor(now, searched) }, ...prepared],
+              chat_template_kwargs: { enable_thinking: think === true },
+              temperature: think === true ? 0.6 : 0.3,
+              top_p: 0.95,
+              max_tokens: think === true ? 12000 : 8192,
+              stream: true,
+            }, { signal: AbortSignal.any([silent.signal, limit]), maxRetries: 0 });
+            for await (const chunk of stream) {
+              const delta = chunk.choices[0]?.delta;
+              if (delta?.content || delta?.reasoning_content) clearTimeout(timer);
+              if (delta?.content) { answer += delta.content; send(JSON.stringify(delta.content)); }
+            }
+            if (!answer) throw new Error('the model did not reply');
+            break;
+          } catch (err) {
+            console.error(`Model ${model}:`, err.message);
+            if (answer || model === BACKUP || limit.aborted) throw err;
+            send(JSON.stringify({ status: 'Main model is busy, trying a faster one…' }));
+          } finally { clearTimeout(timer); }
         }
         if (results?.length) {
           const sources = '\n\n---\n**Sources**\n' + results.map(x => `- [${x.title.replace(/[\[\]]/g, '')}](${x.url})`).join('\n');
@@ -153,7 +171,7 @@ async function planSearch(client, now, messages) {
       messages: [
         { role: 'system', content: `Today is ${now}. Decide if answering the LAST user message needs fresh web information: news, releases, prices, schedules, sports, current office-holders, or anything that may have changed after your training. Reply with only JSON: {"search": "<short query, include the year if relevant>"} or {"search": null} for explanations, code, maths, file questions, writing and chit-chat.` },
         { role: 'user', content: recent }],
-    });
+    }, { timeout: 12000, maxRetries: 0 });
     const q = JSON.parse(res.choices[0].message.content.match(/\{[\s\S]*\}/)[0]).search;
     return typeof q === 'string' && q.trim() ? q.trim().slice(0, 200) : null;
   } catch (err) { console.error('Search planner error:', err); return null; }
@@ -165,7 +183,7 @@ async function webSearch(query) {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.TAVILY_API_KEY}` },
     body: JSON.stringify({ query, search_depth: 'basic', max_results: 5, include_answer: false }),
   });
-  if (!res.ok) throw new Error(`Tavily ${res.status}`);
+  if (!res.ok) throw new Error(`Tavily ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const data = await res.json();
   return (data.results || []).filter(x => x.url && x.content).map(x => ({ title: x.title || x.url, url: x.url, content: x.content.slice(0, 900) }));
 }
@@ -183,7 +201,7 @@ async function describe(question, images) {
         model: a.model, messages: [{ role: 'user', content }], temperature: 0.2, max_tokens: 6000 }, { timeout: 90000, maxRetries: 0 });
       const text = res.choices[0]?.message?.content?.trim();
       if (text) return text;
-    } catch (err) { lastError = err; }
+    } catch (err) { lastError = err; console.error(`Vision ${a.model} failed:`, err.status, err.message, JSON.stringify(err.error || '')); }
   }
   throw lastError || new Error('the vision model returned nothing');
 }

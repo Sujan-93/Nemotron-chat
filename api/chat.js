@@ -62,6 +62,11 @@ const handler = async (request) => {
       waitUntil((async () => {
       let answer = '';
       const send = text => { try { controller.enqueue(encoder.encode(`data: ${text}\n\n`)); } catch {} };
+      // small pings stop phones from dropping a quiet connection
+      const ping = setInterval(() => { try { controller.enqueue(encoder.encode(': ping\n\n')); } catch {} }, 8000);
+      const limit = AbortSignal.timeout(270000); // stop in time to save before Vercel's 300 s limit
+      const key = request.headers.get('x-owner-key') || '';
+      const keepAnswer = text => saveAnswer(key, body.save, text).catch(err => console.error('Save answer error:', err));
       try {
         // Photos are described first (the page shows "Reading your photo…")
         const prepared = [];
@@ -103,7 +108,7 @@ const handler = async (request) => {
           top_p: 0.95,
           max_tokens: think === true ? 12000 : 8192,
           stream: true,
-        });
+        }, { signal: limit });
         for await (const chunk of stream) {
           const content = chunk.choices[0]?.delta?.content;
           if (content) { answer += content; send(JSON.stringify(content)); }
@@ -113,11 +118,16 @@ const handler = async (request) => {
           answer += sources;
           send(JSON.stringify(sources));
         }
-        if (answer) await saveAnswer(request.headers.get('x-owner-key') || '', body.save, answer).catch(err => console.error('Save answer error:', err));
+        if (limit.aborted) throw new Error('the answer took too long');
+        if (answer) await keepAnswer(answer);
       } catch (err) {
         console.error('Chat error:', err);
-        send(JSON.stringify({ error: err.message || 'Something went wrong' }));
+        const why = err.message || 'Something went wrong';
+        // save what there is, so a closed browser doesn't wait for ever
+        await keepAnswer(`${answer}\n\n_The answer stopped early: ${why}. Send your message again._`.trim());
+        send(JSON.stringify({ error: why }));
       }
+      clearInterval(ping);
       send('[DONE]');
       try { controller.close(); } catch {}
       })());
@@ -170,7 +180,7 @@ async function describe(question, images) {
   for (const a of attempts) {
     try {
       const res = await new OpenAI({ apiKey: a.key, baseURL: a.baseURL }).chat.completions.create({
-        model: a.model, messages: [{ role: 'user', content }], temperature: 0.2, max_tokens: 2000 });
+        model: a.model, messages: [{ role: 'user', content }], temperature: 0.2, max_tokens: 6000 }, { timeout: 90000, maxRetries: 0 });
       const text = res.choices[0]?.message?.content?.trim();
       if (text) return text;
     } catch (err) { lastError = err; }

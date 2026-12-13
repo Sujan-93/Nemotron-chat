@@ -17,7 +17,7 @@ const Attach = (() => {
     const url = URL.createObjectURL(file);
     try {
       const img = new Image(); img.src = url; await img.decode();
-      const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+      const k = Math.min(1, 2048 / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = img.width * k; c.height = img.height * k;
       const g = c.getContext('2d');

@@ -2,7 +2,7 @@ const KEY = 'nemotron-chats';
 const $ = id => document.getElementById(id);
 const input = $('input'), column = $('column'), scroller = $('scroll'), body = document.body;
 const narrow = matchMedia('(max-width: 800px)');
-let chats = [], current = null, controller = null;
+let chats = [], current = null, controller = null, running = null; // running: the answer being written
 try { chats = JSON.parse(localStorage.getItem(KEY)) || []; } catch {}
 
 // A random private key tells the database which chats belong to this browser
@@ -75,7 +75,7 @@ function refresh(chat) {
   later(async () => {
     const messages = await api('GET', chat.id);
     const text = all => JSON.stringify(all.map(m => [m.role, m.content]));
-    if (chat.dirty || controller || !messages.length || text(messages) === text(chat.messages)) return;
+    if (chat.dirty || running?.chat === chat || !messages.length || text(messages) === text(chat.messages)) return;
     chat.messages = messages;
     cache();
     if (current === chat) { current = null; show(chat); }
@@ -170,6 +170,7 @@ function list() {
       if (!confirm('Delete this chat?')) return;
       chats = chats.filter(c => c !== chat);
       cache();
+      if (running?.chat === chat) controller.abort();
       current === chat ? show(null) : list();
       later(() => api('DELETE', chat.id).catch(err => {
         if (!chat.synced) return;
@@ -195,8 +196,8 @@ function list() {
 }
 function show(chat) {
   if (chat && chat === current) { if (narrow.matches) body.classList.remove('drawer'); return; }
-  controller?.abort();
-  current = chat;
+  current = chat; // an answer in another chat keeps going
+  busy(!!running && running.chat === chat);
   body.classList.toggle('home', !chat);
   if (narrow.matches) body.classList.remove('drawer');
   $('greet').textContent = greeting();
@@ -206,10 +207,11 @@ function show(chat) {
     column.append(el);
     if (m.role === 'assistant') render(el, m.content, true);
   }
+  if (running && running.chat === chat) column.append(running.bot);
   scroller.scrollTop = scroller.scrollHeight;
   list();
   if (chat && !chat.messages) open(chat);
-  else { refresh(chat); if (chat?.synced && !controller && chat.messages.at(-1)?.role === 'user') waitForAnswer(chat); }
+  else { refresh(chat); if (chat?.synced && running?.chat !== chat && chat.messages.at(-1)?.role === 'user') waitForAnswer(chat); }
 }
 async function open(chat) {
   note(column, 'Loading chat…');
@@ -250,7 +252,7 @@ function waitForAnswer(chat) {
   let tries = 0;
   Object.defineProperty(chat, 'timer', { writable: true, configurable: true, value: setInterval(() => {
     if (++tries > 60 || !chats.includes(chat) || chat.messages?.at(-1)?.role !== 'user') return clearInterval(chat.timer);
-    if (current === chat && !controller) refresh(chat);
+    if (current === chat && running?.chat !== chat) refresh(chat);
   }, 5000) }); // not enumerable, so it is never saved
 }
 async function ask(text, items = []) {
@@ -267,6 +269,7 @@ async function ask(text, items = []) {
   column.append(bubble(question), bot);
   scroller.scrollTop = scroller.scrollHeight;
   const request = controller = new AbortController();
+  running = { chat, bot };
   busy(true);
   let answer = '', problem = '', frame = 0;
   const reply = { role: 'assistant', content: '' };
@@ -318,7 +321,7 @@ async function ask(text, items = []) {
   }
   cancelAnimationFrame(frame);
   removeEventListener('pagehide', leave);
-  if (controller === request) { controller = null; busy(false); }
+  if (controller === request) { controller = null; running = null; busy(false); }
   bot.classList.remove('thinking');
   const alive = chats.includes(chat);
   if (alive && started && !finished && !stopped && chat.synced) {
@@ -345,7 +348,8 @@ async function ask(text, items = []) {
 
 $('form').onsubmit = e => {
   e.preventDefault();
-  if (controller) return controller.abort();
+  if (running && running.chat === current) return controller.abort();
+  if (running) return alert('Another chat is still getting its answer. Wait for it to finish.');
   if (current && !current.messages) return; // still loading from the database
   const text = input.value.trim();
   const items = Attach.items;

@@ -1,6 +1,9 @@
 import pg from 'pg';
 import {createHash} from 'node:crypto';
-import PptxGenJS from 'pptxgenjs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const pptxgen = require('pptxgenjs');
 import '../public/deck.js';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 function pool(){return globalThis.__artifactPool ||= new pg.Pool({connectionString:process.env.DATABASE_URL||process.env.POSTGRES_URL,max:1,idleTimeoutMillis:10000});}

@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source = readFileSync(new URL('../api/chat.js', import.meta.url),'utf8');
+const code = source.slice(source.indexOf('export async function chooseModel'),source.indexOf('// Ask Nemotron whether')).replace('export async','async');
+const choose = new Function('const MODEL="ultra", SUPER_VL="super";'+code+';return chooseModel;')();
+const mock = result => ({chat:{completions:{create:async()=>({choices:[{message:{content:result}}]})}}});
+const h = (content,images=[])=>[{role:'user',content,images}];
+test('image overrides deep text routing',async()=>assert.deepEqual(await choose(mock('ULTRA'),h('prove this',['image']),true),{model:'super',think:true}));
+test('deep mode uses ultra',async()=>assert.equal((await choose(mock('SUPER'),h('hello'),true)).model,'ultra'));
+test('routine request uses super',async()=>assert.equal((await choose(mock('SUPER'),h('What is Python?'),false)).model,'super'));
+test('classifier selects ultra',async()=>assert.equal((await choose(mock('ULTRA'),h('Design a system'),false)).model,'ultra'));
+test('invalid classifier defaults to ultra',async()=>assert.equal((await choose(mock('bad'),h('question'),false)).model,'ultra'));

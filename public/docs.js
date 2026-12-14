@@ -189,29 +189,13 @@ const Docs = (() => {
 
   // ---------- PowerPoint ----------
   async function toPptx(md, name) {
+    try {
+      const key = localStorage.getItem('nemotron-owner');
+      const res = await fetch('/api/artifacts', {method:'POST',headers:{'Content-Type':'application/json','X-Owner-Key':key||''},body:JSON.stringify({name,body:md})});
+      if(res.ok) return await res.blob();
+    } catch {}
     await script(CDN + 'pptxgenjs@4.0.1/dist/pptxgen.bundle.js');
-    const P = new PptxGenJS(); P.layout = 'LAYOUT_WIDE'; P.title = name;
-    const slides = slidesOf(md);
-    const font = 'Calibri', dark = '111111';
-    for (const s of slides) {
-      if (s.cover) {
-        const sl = P.addSlide(); sl.background = { color: '000000' };
-        sl.addText(s.title, { x: .8, y: 2.3, w: 11.7, h: 1.6, fontFace: font, fontSize: 40, bold: true, color: 'FFFFFF', valign: 'middle' });
-        if (s.items[0]) sl.addText(s.items.map(i => i.text).join(' · '), { x: .8, y: 4, w: 11.7, h: 1, fontFace: font, fontSize: 18, color: 'BBBBBB', valign: 'top' });
-        continue;
-      }
-      const chunks = []; for (let i = 0; i < Math.max(s.items.length, 1); i += 7) chunks.push(s.items.slice(i, i + 7));
-      chunks.forEach((items, n) => {
-        const sl = P.addSlide();
-        sl.addText((s.title || ' ') + (n ? ' (cont.)' : ''), { x: .6, y: .4, w: 12.1, h: .9, fontFace: font, fontSize: 28, bold: true, color: dark });
-        sl.addShape(P.ShapeType.line, { x: .6, y: 1.3, w: 12.1, h: 0, line: { color: '000000', width: 1.5 } });
-        if (items.length) sl.addText(items.map(i => ({ text: i.text, options: i.code ? { fontFace: 'Consolas', fontSize: 14, breakLine: true }
-          : { bullet: i.bullet ? true : false, indentLevel: i.lvl || 0, bold: i.bold, breakLine: true, paraSpaceAfter: 8 } })),
-          { x: .6, y: 1.5, w: 12.1, h: s.table && !n ? 2.6 : 5.4, fontFace: font, fontSize: 20, color: dark, valign: 'top' });
-        if (s.table && n === chunks.length - 1) sl.addTable(s.table, { x: .6, y: items.length ? 4.2 : 1.6, w: 12.1, fontFace: font, fontSize: 14, border: { type: 'solid', color: 'CCCCCC', pt: .5 } });
-      });
-    }
-    return P.write({ outputType: 'blob' });
+    return NemotronDeck(PptxGenJS, md, name).write({ outputType: 'blob' });
   }
 
   // ---------- Plain formats ----------

@@ -136,6 +136,7 @@ function render(el, md, done) {
     const m = p.textContent.trim().match(/^\[\[DOC(\d+)\]\]$/);
     if (m && docs[m[1]]) p.replaceWith(Docs.card(docs[m[1]]));
   });
+  if (el.dataset.model) el.append(make('p', 'note', 'Model: ' + el.dataset.model));
   if (done) el.append(copyButton('Copy answer', shown.replace(/\[\[DOC\d+\]\]/g, '').trim() || md));
   if (stick) scroller.scrollTop = scroller.scrollHeight;
 }
@@ -243,7 +244,7 @@ function payload(messages) {
     role: m.role,
     content: [m.content, ...(m.files || []).map(f => `<file name="${f.name}">\n${f.text}\n</file>`),
       m.notes && `<photo_descriptions>\n${m.notes}\n</photo_descriptions>`].filter(Boolean).join('\n\n'),
-    images: m.notes ? undefined : m.images
+    images: m.images
   }));
 }
 
@@ -284,6 +285,7 @@ async function ask(text, items = []) {
   let started = false, finished = false, stopped = false;
   try {
     await queue; // the question must be in the database before the server can add the answer
+    if (!chat.synced || chat.dirty) throw new Error('Database save failed; background processing requires a saved chat.');
     const res = await fetch('/api/chat', {
       method: 'POST', signal: request.signal,
       headers: { 'Content-Type': 'application/json', 'X-Owner-Key': owner },
@@ -305,7 +307,8 @@ async function ask(text, items = []) {
         if (!part.startsWith('data: ') || data === '[DONE]') continue;
         const v = JSON.parse(data);
         if (typeof v !== 'string') {
-          if (v.notes) { question.notes = v.notes; save(chat); }
+          if (v.model) bot.dataset.model = v.model.split('/').pop();
+          if (v.notes) { question.notes = v.notes; cache(); }
           if (v.status && bot.classList.contains('thinking')) bot.textContent = v.status;
           if (v.error) problem = v.error;
           continue;
@@ -324,14 +327,15 @@ async function ask(text, items = []) {
   if (controller === request) { controller = null; running = null; busy(false); }
   bot.classList.remove('thinking');
   const alive = chats.includes(chat);
-  if (alive && started && !finished && !stopped && chat.synced) {
+  if (alive && started && !finished && chat.synced) {
     // connection lost: leave the question in place and collect the answer later
     if (answer) render(bot, answer, true); else bot.textContent = '';
-    note(bot, 'Connection lost. The server is still working; the answer will appear here.');
+    note(bot, 'Live view disconnected. The server may still be working; reopen this chat to recover the answer.');
     return waitForAnswer(chat);
   }
-  if (alive && answer) keep();
-  if (alive && !answer) {
+  if (alive && answer && finished && chat.synced) { reply.content = answer; if (!chat.messages.includes(reply)) chat.messages.push(reply); cache(); }
+  else if (alive && answer && !chat.synced) keep();
+  if (alive && !answer && !started) {
     chat.messages.splice(chat.messages.indexOf(question), 1);
     if (!chat.messages.length) {
       chats = chats.filter(c => c !== chat);

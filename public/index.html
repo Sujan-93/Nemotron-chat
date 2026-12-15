@@ -59,6 +59,88 @@ canvas.sheet{width:auto}
 .tabs{display:flex;gap:4px;width:100%;max-width:640px;overflow-x:auto}.tabs button{border:1px solid #333;border-radius:8px;padding:4px 12px;font-size:.8rem;color:#999;white-space:nowrap}.tabs button.on{background:#fff;color:#000}
 .htmlFrame{height:420px;border:0}.more{color:#999;font-size:.85rem}
 </style>
+<style>
+
+/* Compact UI v1 — scope overrides to the chat shell; existing artifacts remain untouched. */
+:root{--nd-surface:#141414;--nd-border:#303030;--nd-muted:#a5a5a5;--nd-yellow:#e5c96d;--nd-font:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+body{font-family:var(--nd-font)}
+#stage{min-height:0;overflow:hidden}
+#stage>.compact-header,.home #stage>.compact-header{position:relative;inset:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;flex:none;width:100%;z-index:1}
+.compact-header #menu,.compact-header #top-new{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid #303030;background:#202020;border-radius:50%;color:#f3f3f3}
+.compact-header svg{width:24px;height:24px;display:block;flex:none}
+.chat-heading{position:relative;flex:1;min-width:0;display:flex;justify-content:center}
+#chat-menu{display:flex;align-items:center;justify-content:center;gap:5px;max-width:100%;height:44px;font-weight:600;color:#fff}
+#chat-menu #title{color:inherit;font-size:16px;flex:0 1 auto;max-width:100%}
+#chat-menu #title:empty::before{content:'Chat'}
+#chat-menu svg{width:16px;height:16px;color:#aaa}
+#chat-menu-panel{position:absolute;top:48px;left:50%;transform:translateX(-50%);width:min(218px,70vw);padding:5px;background:#202020;border:1px solid #3b3b3b;border-radius:14px;box-shadow:0 12px 30px #0009;z-index:5}
+#chat-menu-panel[hidden]{display:none}
+#chat-menu-panel button{display:block;text-align:left;width:100%;padding:10px 12px;border-radius:8px;font-size:14px}
+#chat-menu-panel button:hover{background:#303030}
+.home #stage{justify-content:normal;padding-bottom:0}
+.home #scroll{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:22px;padding:14px 12px 18px}
+.welcome,#quick-actions{display:none}
+.home .welcome{display:block;text-align:center;width:100%;max-width:740px}
+.home #greet{font:400 clamp(1.6rem,6vw,2.45rem)/1.18 'Source Serif 4',Georgia,serif;letter-spacing:-.025em;padding:0;margin:0}
+.welcome-sub{font:400 clamp(.96rem,4vw,1.25rem)/1.35 var(--nd-font);color:#aaa;margin-top:8px}
+.home #quick-actions{display:flex;align-items:center;justify-content:center;gap:6px;max-width:100%;flex-wrap:wrap}
+#quick-actions button{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-height:36px;padding:7px 10px;border:1px solid #333;border-radius:999px;background:#101010;color:#eee;font:500 12px/1.2 var(--nd-font)}
+#quick-actions svg{height:16px;width:16px;flex:none}
+#quick-actions button:hover{background:#242424}
+#stage>footer{flex:none;padding:0 max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));max-width:740px}
+#form{display:grid;gap:7px;background:var(--nd-surface);padding:9px;border:1px solid var(--nd-border);border-radius:25px;box-shadow:none;min-width:0}
+#form:focus-within{border-color:#454545}
+#form #chips:empty{display:none}
+#form #chips:not(:empty){margin:0;max-height:92px;overflow:auto;justify-content:flex-start}
+#form #input{font:400 16px/22px var(--nd-font);min-height:38px;max-height:140px;padding:8px 12px;border-radius:17px;background:#242424;color:#f6f6f6;resize:none;overflow-y:auto;width:100%;outline:none}
+#form #input::placeholder{color:#999;opacity:1}
+#form .compact-selects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:0;margin:0}
+#form .compact-select{position:relative;display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:5px 9px;border:1px solid #343434;border-radius:22px;background:#171717;color:#eee;overflow:hidden}
+.compact-select>svg{width:21px;height:21px;flex:none;pointer-events:none}
+.compact-select>svg:last-child{width:16px;height:16px;margin-left:auto}
+.compact-select .select-copy{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.1}
+.compact-select .select-label{font-size:10px;color:#aaa;line-height:12px}
+#form .compact-select select{appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0;max-width:none;border:0;border-radius:0;padding:1px 0 0;font-size:16px;line-height:18px;font-weight:500;color:#eee;text-overflow:ellipsis;cursor:pointer;outline:0;background:none;}
+#form .compact-select:focus-within{border-color:var(--nd-yellow)}
+.compact-select option{background:#242424;color:#fff}
+.compact-switches{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:0 4px}
+.compact-switch{display:flex;position:relative;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:28px;padding:0 8px;color:#eee;font-size:13px;cursor:pointer;user-select:none}
+.compact-switch+.compact-switch{border-left:1px solid #303030}
+.compact-switch input{position:absolute;width:100%;height:100%;inset:0;opacity:0;cursor:pointer;margin:0}
+.switch-track{width:34px;height:20px;border-radius:20px;background:#414141;position:relative;flex:none;pointer-events:none;transition:background .18s}
+.switch-track::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fafafa;transition:transform .18s}
+.compact-switch input:checked+.switch-track{background:var(--nd-yellow)}
+.compact-switch input:checked+.switch-track::after{transform:translateX(14px)}
+.compact-switch input:focus-visible+.switch-track{outline:2px solid #fff;outline-offset:3px}
+.compact-switch:has(input:disabled){opacity:.45;cursor:not-allowed}
+.compact-tools{display:flex;align-items:center;gap:8px;min-width:0;padding:0 1px}
+#form #web,#form #think{display:flex;align-items:center;gap:6px;margin:0;min-height:32px;padding:5px 11px;border:1px solid #414141;border-radius:99px;font:500 13px/1.2 var(--nd-font);color:#d3d3d3;white-space:nowrap}
+#form #web svg,#form #think svg{width:17px;height:17px;flex:none}
+#form #web[aria-pressed=true],#form #think[aria-pressed=true]{background:#f3f3f3;border-color:#f3f3f3;color:#151515;font-weight:600}
+#form .compact-bar{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:0 1px}
+#form #plus,#form #voice-in,#form #send{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:50%;margin:0;padding:0;font-size:23px;line-height:1;}
+#form #plus,#form #voice-in{border:1px solid #373737;background:#1c1c1c;color:#f4f4f4}
+#form #plus svg,#form #voice-in svg{width:23px;height:23px}
+#form #voice-in[aria-pressed=true]{color:var(--nd-yellow);background:#282419;border-color:#b49c56;box-shadow:0 0 12px #e5c96226}
+#form #send{background:#f7f7f7;color:#0d0d0d;font-weight:650}
+#form #send[aria-label=Stop]{font-size:16px}
+#voice-status{flex:1;min-width:0;color:#a5a5a5;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+#form #voice-in:focus-visible,#form #plus:focus-visible,#form #send:focus-visible{outline:2px solid var(--nd-yellow);outline-offset:2px}
+/* Existing SSE status text is the source of truth; no fake stages or progress. */
+#column>.bot.thinking{display:block;position:relative;min-height:58px;border:1px solid #303030;border-radius:25px;background:#141414;padding:12px 15px 12px 53px;color:#eee;font:500 14px/1.4 var(--nd-font);animation:none;overflow-wrap:anywhere}
+#column>.bot.thinking::before{content:'';position:absolute;left:16px;top:50%;margin-top:-12px;width:24px;height:24px;border:3px dotted #e5c96d;border-right-color:#494239;border-bottom-color:#766a43;border-radius:50%;animation:nd-cradle-spin 1.3s linear infinite}
+#column>.bot.thinking::after{content:'Working on your request…';display:block;font-size:11px;font-weight:400;color:#a5a5a5;margin-top:2px}
+@keyframes nd-cradle-spin{to{transform:rotate(360deg)}}
+@media(max-width:375px){#form{gap:6px;padding:8px}.compact-switch{padding:0 4px;font-size:12px}#form .compact-select{gap:5px;padding:5px 7px}.compact-select>svg{width:18px;height:18px}#quick-actions button{padding:6px 8px;font-size:11px}}
+@media(min-width:680px){#form{grid-template-columns:1fr 1fr;column-gap:10px}#form #input,#form #chips,#form .compact-selects,#form .compact-switches{grid-column:1/-1}#form .compact-bar{justify-content:flex-end}#form #voice-status{max-width:120px}.home #scroll{gap:25px}}
+@media(max-height:530px){.home #scroll{gap:10px;padding:4px 12px 10px}.home #greet{font-size:1.35rem}.welcome-sub{font-size:.9rem;margin-top:3px}.compact-header #menu,.compact-header #top-new{width:38px;height:38px}.home #quick-actions button{min-height:30px;padding:5px 8px}.home #quick-actions{gap:5px}}
+body.nd-keyboard #stage>footer{padding-bottom:5px}
+body.nd-keyboard.home #scroll{gap:12px;padding-block:6px 10px}
+body.nd-keyboard.home #greet{font-size:1.35rem}
+@media(max-height:400px){.home .welcome{display:none}.home #scroll{justify-content:safe end}.home #quick-actions{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){#column>.bot.thinking::before{animation:none}}
+
+</style>
 </head>
 <body class="home">
 <aside id="side">
@@ -71,9 +153,14 @@ canvas.sheet{width:auto}
 </aside>
 <div id="shade"></div>
 <div id="stage">
-  <header><button id="menu" type="button" aria-label="Show or hide chats">☰</button><span id="title"></span><button id="top-new" type="button" aria-label="New chat">＋</button></header>
+  <header class="compact-header"><button id="menu" type="button" aria-label="Show or hide chats"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 16h11"/></svg></button><div class="chat-heading"><button id="chat-menu" type="button" aria-label="Chat options" aria-expanded="false" aria-controls="chat-menu-panel"><span id="title"></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div id="chat-menu-panel" hidden><button type="button" id="menu-new">New chat</button><button type="button" id="menu-temp">Temporary chat</button><button type="button" id="menu-workspace">Workspace &amp; tools</button></div></div><button id="top-new" type="button" aria-label="New chat"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-8 8 9 9 0 0 1-3.3-.6L4 20l1.2-4.1A8 8 0 1 1 20 11.5Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg></button></header>
   <main id="scroll">
-    <h1 id="greet"></h1>
+    <div class="welcome"><h1 id="greet"></h1><p class="welcome-sub">How can I help you today?</p></div>
+    <div id="quick-actions" aria-label="Quick actions">
+      <button type="button" data-action="slides"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M6 13l4-4 3 3 2-2 3 3"/></svg><span>Create slides</span></button>
+      <button type="button" data-action="write"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M4 20l4-1 12-12a2 2 0 0 0-4-4L4 15l-1 6Z"/></svg><span>Write or edit</span></button>
+      <button type="button" data-action="web"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></svg><span>Search web</span></button>
+    </div>
     <div id="column"></div>
   </main>
   <footer>
@@ -81,13 +168,24 @@ canvas.sheet{width:auto}
     <form id="form">
       <div id="chips"></div>
       <input id="file" type="file" multiple hidden>
-      <textarea id="input" rows="1" aria-label="Your message" placeholder="Ask anything"></textarea>
-      <div class="workspace-controls"><label>Mode <select id="ai-mode" aria-label="AI mode"></select></label><label>Model <select id="ai-model" aria-label="AI model"><option value="auto">Auto</option><option value="nvidia/nemotron-3.5-super-vl-120b-a12b">Nemotron Super VL</option><option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron Ultra</option><option value="moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro</option></select></label><label><input id="memory-on" type="checkbox"> Memory</label><label><input id="private-chat" type="checkbox"> Temporary</label><button type="button" id="voice-in">🎙 Dictate</button></div>
-      <div class="bar">
-        <button id="plus" type="button" aria-label="Add photos or files">+</button>
-        <button id="web" type="button" aria-pressed="true" title="Search the web for recent information">Web</button>
-        <button id="think" type="button" aria-pressed="false" title="Slower, but better on hard questions">Deep thinking</button>
-        <button id="send" aria-label="Send">↑</button>
+      <textarea id="input" rows="1" aria-label="Your message" placeholder="Ask anything…"></textarea>
+      <div class="workspace-controls compact-selects">
+        <label class="compact-select"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 9 9-4M12 12 3 8m9 4v9"/></svg><span class="select-copy"><span class="select-label">Model</span><select id="ai-model" aria-label="AI model"><option value="auto">Auto</option><option value="nvidia/nemotron-3.5-super-vl-120b-a12b">Nemotron Super VL</option><option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron Ultra</option><option value="moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro</option></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></label>
+        <label class="compact-select"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/></svg><span class="select-copy"><span class="select-label">Mode</span><select id="ai-mode" aria-label="AI mode"></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></label>
+      </div>
+      <div class="compact-switches">
+        <label class="compact-switch"><span>Memory</span><input id="memory-on" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+        <label class="compact-switch"><span>Temporary</span><input id="private-chat" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+      </div>
+      <div class="compact-tools">
+        <button id="web" type="button" aria-pressed="true" title="Search the web"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></svg><span>Web</span></button>
+        <button id="think" type="button" aria-pressed="false" title="Deep thinking"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-5.8-1A4 4 0 0 0 4 11a4 4 0 0 0 2 7 3 3 0 0 0 6 1V5Zm0 0a3 3 0 0 1 5.8-1A4 4 0 0 1 20 11a4 4 0 0 1-2 7 3 3 0 0 1-6 1M7 8c2 0 3 1 3 3m7-3c-2 0-3 1-3 3M7 15c2 0 3-1 3-3m7 3c-2 0-3-1-3-3"/></svg><span>Deep thinking</span></button>
+      </div>
+      <div class="bar compact-bar">
+        <button id="plus" type="button" aria-label="Add photos or files"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <span id="voice-status" role="status" aria-live="polite"></span>
+        <button type="button" id="voice-in" aria-label="Start dictation" aria-pressed="false" title="Start dictation"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button>
+        <button id="send" type="submit" aria-label="Send">↑</button>
       </div>
     </form>
   </footer>
@@ -102,5 +200,110 @@ canvas.sheet{width:auto}
 <script src="docs.js?v=6"></script>
 <script src="workspace.js?v=4.1"></script>
 <script src="app.js?v=16"></script>
+<script>
+
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const form=byId('form'), input=byId('input'), mic=byId('voice-in'), status=byId('voice-status');
+  const memory=byId('memory-on'), temporary=byId('private-chat');
+  let session=null, programmatic=false;
+  const micState=(active,message='')=>{
+    mic.setAttribute('aria-pressed',String(active));
+    mic.setAttribute('aria-label',active?'Stop dictation':'Start dictation');
+    mic.title=active?'Stop dictation':'Start dictation';status.textContent=message;
+  };
+  const finish=(s,message='')=>{
+    if(session!==s)return;
+    clearTimeout(s.timer);session=null;micState(false,message);
+  };
+  // Abort on send/navigation: never append a delayed recognition result to a new chat.
+  const cancel=(message='')=>{
+    const s=session;if(!s)return;
+    finish(s,message);try{s.recognition.abort();}catch{}
+  };
+  function stop(){
+    const s=session;if(!s)return;
+    if(s.stopping){cancel();return;}
+    s.stopping=true;micState(false,'Finishing…');
+    try{s.recognition.stop();s.timer=setTimeout(()=>{if(session===s)cancel();},1500);}catch{cancel();}
+  }
+  function start(){
+    const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Recognition){micState(false,'Dictation unavailable in this browser. Use keyboard dictation.');return;}
+    if(!window.isSecureContext){micState(false,'Microphone requires HTTPS.');return;}
+    let recognition;
+    try{recognition=new Recognition();recognition.lang=navigator.language||'en-IN';recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;}
+    catch(e){micState(false,'Could not start dictation.');return;}
+    const s={recognition,base:input.value,expected:input.value,stopping:false,timer:null};session=s;
+    micState(true,'Starting microphone…');
+    recognition.onstart=()=>{if(session===s&&!s.stopping){clearTimeout(s.timer);micState(true,'Listening…');}};
+    recognition.onresult=e=>{
+      if(session!==s)return;
+      if(input.value!==s.expected){cancel('Dictation stopped after editing.');return;}
+      let words=[];for(let i=0;i<e.results.length;i++){const text=e.results[i]?.[0]?.transcript;if(text)words.push(text.trim());}
+      const spoken=words.filter(Boolean).join(' ');
+      const value=s.base+(s.base&&spoken&&!/\s$/.test(s.base)?' ':'')+spoken;
+      s.expected=value;programmatic=true;
+      try{input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}finally{programmatic=false;}
+    };
+    recognition.onerror=e=>{
+      if(session!==s)return;
+      const messages={'not-allowed':'Microphone permission denied.','service-not-allowed':'Dictation service unavailable.','no-speech':'No speech detected. Tap the mic to retry.','audio-capture':'No microphone available.','network':'Dictation network error.','aborted':''};
+      finish(s,messages[e.error]??'Dictation unavailable.');try{recognition.abort();}catch{}
+    };
+    recognition.onend=()=>finish(s);
+    try{s.timer=setTimeout(()=>{if(session===s)cancel('Microphone did not start. Check permission.');},12000);recognition.start();}catch(e){finish(s,'Could not start dictation. Check microphone permission.');}
+  }
+  // Workspace.init installs the old one-shot handler; this runs after app.js and replaces only dictation.
+  mic.onclick=()=>{if(session){if(session.stopping){cancel();start();}else stop();}else start();};
+  input.addEventListener('input',()=>{if(session&&!programmatic)cancel('Dictation stopped after editing.');});
+  form.addEventListener('submit',()=>cancel(),true);
+  for(const id of ['new','top-new','private-chat','list'])byId(id).addEventListener(id==='private-chat'?'change':'click',()=>cancel(),true);
+  window.addEventListener('pagehide',()=>cancel());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
+  // Preserve the user's memory setting; temporary chat disables its use, without changing the preference.
+  const syncPrivate=()=>{memory.disabled=temporary.checked;memory.title=temporary.checked?'Memory is unavailable in temporary chat':'Use saved memory';};
+  temporary.addEventListener('change',syncPrivate);syncPrivate();
+  new MutationObserver(syncPrivate).observe(byId('column'),{childList:true});
+  // The original app provides the greeting and title; keep only its greeting portion here.
+  const greet=byId('greet');
+  const compactGreeting=()=>{const text=greet.textContent.replace(/\s*How can I help\?\s*$/i,'').trim();if(text!==greet.textContent)greet.textContent=text;};
+  compactGreeting();new MutationObserver(compactGreeting).observe(greet,{childList:true,characterData:true,subtree:true});
+  const menu=byId('chat-menu'), panel=byId('chat-menu-panel');
+  const setMenu=open=>{panel.hidden=!open;menu.setAttribute('aria-expanded',String(open));};
+  menu.addEventListener('click',()=>setMenu(panel.hidden));
+  document.addEventListener('click',e=>{if(!e.target.closest('.chat-heading'))setMenu(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){setMenu(false);menu.focus();}});
+  byId('menu-new').onclick=()=>{setMenu(false);byId('top-new').click();};
+  byId('menu-temp').onclick=()=>{setMenu(false);byId('top-new').click();temporary.checked=true;temporary.dispatchEvent(new Event('change',{bubbles:true}));};
+  byId('menu-workspace').onclick=()=>{setMenu(false);byId('workspace-open').click();};
+  byId('quick-actions').addEventListener('click',e=>{
+    const action=e.target.closest('button[data-action]')?.dataset.action;if(!action)return;
+    cancel();
+    if(action==='web'&&byId('web').getAttribute('aria-pressed')!=='true')byId('web').click();
+    if(action==='slides'&&!input.value.trim())input.value='Create a PowerPoint presentation with illustrations about ';
+    if(action==='write'&&!input.value.trim())input.value='Help me write or edit ';
+    input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();
+  });
+  // visualViewport is the actual visible area on iOS when the keyboard opens.
+  const viewport=window.visualViewport;
+  let high=viewport?.height||window.innerHeight;
+  const fitCompact=()=>{
+    if(viewport&&viewport.scale>1.01)return;
+    const height=viewport?.height||window.innerHeight;
+    high=Math.max(high,height);
+    document.documentElement.style.setProperty('--app',Math.round(height)+'px');
+    document.body.classList.toggle('nd-keyboard',document.activeElement===input&&high-height>100);
+  };
+  viewport?.addEventListener('resize',fitCompact);window.addEventListener('resize',fitCompact);
+  input.addEventListener('focus',fitCompact);input.addEventListener('blur',fitCompact);
+  window.addEventListener('orientationchange',()=>{high=0;setTimeout(fitCompact,300);});fitCompact();
+  // Mark only the actual pending SSE element as live; remove status semantics when the answer arrives.
+  const statuses=()=>{for(const el of byId('column').querySelectorAll('.bot')){if(el.classList.contains('thinking')){el.setAttribute('role','status');el.setAttribute('aria-live','polite');}else if(el.getAttribute('role')==='status'){el.removeAttribute('role');el.removeAttribute('aria-live');}}};
+  new MutationObserver(statuses).observe(byId('column'),{childList:true,subtree:true,attributes:true,attributeFilter:['class']});statuses();
+})();
+
+</script>
 </body>
 </html>

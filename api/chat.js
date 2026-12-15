@@ -32,6 +32,19 @@ const VISION = 'nvidia/nemotron-nano-12b-v2-vl';
 const BACKUP = 'nvidia/nemotron-3-super-120b-a12b';
 const HYDROGEN='gemini-4-hydrogen';
 const MODELS=[...new Set([...NVIDIA_MODELS,HYDROGEN])];
+// A named selection is a contract for the final answering model, not a routing hint.
+// Other models may assist with evidence planning/review; only Auto/ensemble may substitute the answerer.
+function answeringModels(selection,primary,hasImages,client){
+  if(selection!=='auto')return configured(selection)?[selection]:[];
+  const listed=[...new Set([primary,...(hasImages?[HYDROGEN,SUPER_VL,KIMI]:[HYDROGEN]),...modelCandidates(primary,hasImages),KIMI,MODEL,SUPER_VL])].filter(m=>m&&configured(m));
+  const healthy=listed.filter(m=>!modelHealth(client).get(m)?.hard);
+  return healthy.length?healthy:listed;
+}
+function providerFailure(model,e){
+  const status=Number(e?.status), detail=Number.isInteger(status)&&status>=400&&status<=599?`HTTP ${status}`:/abort|timed?[ -]?out|timeout/i.test(`${e?.name||''} ${e?.message||''}`)?'request timed out':'provider request failed';
+  const advice=status===429?'Check the provider quota or rate limit.':status===401||status===403?'Check API key permissions and model access.':status===404?'Check model availability and model ID.':status===400?'Check provider request parameters.':'Retry or choose Auto to allow another model.';
+  return `${label(model)} could not finish (${detail}). Your manual model selection was respected; no other model was substituted. ${advice}`;
+}
 const googleKey=()=>process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY;
 const configured=m=>m===HYDROGEN?Boolean(googleKey()):Boolean(process.env.NVIDIA_API_KEY)&&NVIDIA_MODELS.includes(m)&&m!==BACKUP;
 const label=m=>m===HYDROGEN?'Gemini 4 Hydrogen':nvidiaLabel(m);
@@ -242,7 +255,10 @@ const handler = async (request) => {
   catch(e){return jsonResponse({error:e.status?e.message:'Unable to initialize workspace database.'},e.status||503);}
   const { messages } = body;
   const mode=body.modelPreference==='ensemble'?'collaborate':Object.hasOwn(modes,body.mode)?body.mode:'auto';
-  const selection=MODELS.includes(body.modelPreference)?body.modelPreference:'auto';
+  const requested=body.modelPreference??'auto';
+  if(!['auto','ensemble',...MODELS].includes(requested))return jsonResponse({error:'Unknown model selection. Refresh the page and select a supported model.'},400);
+  const selection=MODELS.includes(requested)?requested:'auto';
+  const manual=selection!=='auto';
   const think=body.think===true||['reasoning','research','agent','collaborate'].includes(mode);
   const temporary=body.temporary===true;
   // Never interpolate arbitrary client text into the system prompt.
@@ -254,6 +270,8 @@ const handler = async (request) => {
   if(imageMode)return imageStream(request,body,owner,imageMode,imageRequest);
   if (!process.env.NVIDIA_API_KEY&&!googleKey()) return jsonResponse({error:'Configure NVIDIA_API_KEY or GEMINI_API_KEY in Vercel, then redeploy.'},500);
   if(selection===HYDROGEN&&!googleKey())return jsonResponse({error:'Configure GEMINI_API_KEY in Vercel to select Gemini 4 Hydrogen.'},400);
+  if(manual&&!configured(selection))return jsonResponse({error:`${label(selection)} is not configured. Choose Auto or configure its provider.`},400);
+  console.info('Model request:',JSON.stringify({requested,selection,manual,mode}));
 
   const client = makeProviderClient();
   const history = messages.slice(-20)
@@ -359,9 +377,9 @@ const handler = async (request) => {
           if(!searched)prepared[last].content+='\n<academic_search_status>No live web search was used. Prioritize supplied references and distinguish unverified model knowledge from source-based statements.</academic_search_status>';
         }
         // Drafts run concurrently, after evidence retrieval; reserve time for the final answer and audit.
-        const preferred=selection===HYDROGEN?HYDROGEN:preferredModel({selection,mode,ask,hasImages,routed:route.model});
+        const preferred=manual?selection:preferredModel({selection,mode,ask,hasImages,routed:route.model});
         const primary=configured(preferred)?preferred:HYDROGEN;
-        const team=collaborationModels(primary,mode,think,hasImages,contract);
+        const team=manual?[]:collaborationModels(primary,mode,think,hasImages,contract);
         const draftBudget=Math.min(35000,125000-(Date.now()-startedAt));
         let contributions=[];
         if(team.length&&draftBudget>=5000&&!limit.aborted&&JSON.stringify(prepared).length<=90000){
@@ -378,11 +396,9 @@ const handler = async (request) => {
         const generationStarted=Date.now();
 
         // If the big model stays silent for 60 seconds, a faster Nemotron model takes over
-        const listed=[...new Set([primary,...(hasImages?[HYDROGEN,SUPER_VL,KIMI]:[HYDROGEN]),...modelCandidates(primary,hasImages),KIMI])].filter(m=>m&&configured(m));
-        // Do not force a different selection merely because a short structured call timed out.
-        // Avoid a provider endpoint that returned a hard service error unless no alternatives remain.
-        const healthy=listed.filter(m=>!modelHealth(client).get(m)?.hard);
-        const candidates=healthy.length?healthy:listed;
+        // A failed helper call cannot override a manually chosen final answering model.
+        const candidates=answeringModels(selection,primary,hasImages,client);
+        console.info('Model routing:',JSON.stringify({requested,manual,primary,candidates}));
         if(!candidates.length)throw Error('No supported answering model is configured');
         let described = false;
         for (const model of candidates) {
@@ -399,7 +415,7 @@ const handler = async (request) => {
               }
               described = true;
             }
-            send(JSON.stringify({ model, status: `Using ${label(model)}…` }));
+            send(JSON.stringify({ status: `Using ${label(model)}…` }));
             const stream = await client.chat.completions.create({
               model,
               messages: [{ role: 'system', content: system(model,searched) }, ...(supportsImages(model) ? nativeMessages() : prepared)],
@@ -414,7 +430,7 @@ const handler = async (request) => {
               if (chunk.choices[0]?.finish_reason === 'length') truncated = true;
               const delta = chunk.choices[0]?.delta;
               if (delta?.content || (model!==KIMI && delta?.reasoning_content)) clearTimeout(timer);
-              if (delta?.content) { if(firstToken===null)firstToken=Date.now()-startedAt;answer += delta.content; if (!qualityMode) send(JSON.stringify(delta.content)); }
+              if (delta?.content) { if(firstToken===null){firstToken=Date.now()-startedAt;send(JSON.stringify({model,requestedModel:requested}));console.info('Model answered:',JSON.stringify({requested,actual:model}));}answer += delta.content; if (!qualityMode) send(JSON.stringify(delta.content)); }
             }
             if (!answer) throw new Error('the model did not reply');
             modelHealth(client).delete(model);
@@ -422,6 +438,7 @@ const handler = async (request) => {
           } catch (err) {
             console.error(`Model ${model}:`, err.message);
             rememberModelFailure(client,model,err,limit);
+            if(manual)throw Error(providerFailure(model,err));
             if (answer || model === candidates.at(-1) || limit.aborted) throw err;
             send(JSON.stringify({ status: `${label(model)} unavailable; trying another model…` }));
           } finally { clearTimeout(timer); }

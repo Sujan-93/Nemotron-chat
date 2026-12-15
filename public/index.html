@@ -215,14 +215,22 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 <script src="attach.js?v=8"></script>
 <script src="deck.js?v=3"></script>
 <script src="docs.js?v=6"></script>
-<script src="workspace.js?v=4.1"></script>
-<script src="app.js?v=16"></script>
+<script src="workspace.js?v=4.1.1"></script>
+<script src="app.js?v=16.1"></script>
 <script>
 
 (() => {
   'use strict';
   const byId = id => document.getElementById(id);
   const form=byId('form'), input=byId('input'), mic=byId('voice-in'), status=byId('voice-status');
+  // Read the current dropdown for every request, including on older workspace.js revisions.
+  // Preserve the rest of Workspace.options (memory, project and temporary chat).
+  if(typeof Workspace!=='undefined'&&typeof Workspace.options==='function'){
+    const options=Workspace.options;
+    Workspace.options=function(...args){return {...options.apply(this,args),modelPreference:byId('ai-model').value||'auto'};};
+  }
+  byId('ai-model').title='A named model is locked for the final answer. Auto and Maximum intelligence may switch models. Research and verification may use other configured models.';
+
   const memory=byId('memory-on'), temporary=byId('private-chat');
   let session=null, programmatic=false;
   const micState=(active,message='')=>{

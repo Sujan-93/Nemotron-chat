@@ -1,6 +1,7 @@
 // Saves and loads chats in Postgres (Neon, via DATABASE_URL)
 import { createHash } from 'node:crypto';
 import pg from 'pg';
+import {ownerOf,readJSON,limit,fail} from '../lib/workspace.mjs';
 
 // One small connection pool, reused between requests
 const pool = globalThis.__chatPool ||= new pg.Pool({
@@ -9,7 +10,7 @@ const pool = globalThis.__chatPool ||= new pg.Pool({
 });
 
 // Creates the tables the first time (safe to run again)
-const ready = globalThis.__chatSchema ||= pool.query(`
+const ready = () => globalThis.__chatSchema ||= pool.query(`
   CREATE TABLE IF NOT EXISTS chats (
     owner TEXT NOT NULL, id BIGINT NOT NULL, title TEXT NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), pinned BOOLEAN NOT NULL DEFAULT false,
@@ -26,16 +27,14 @@ const ready = globalThis.__chatSchema ||= pool.query(`
 const reply = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 
 const handler = async (request) => {
-  const key = request.headers.get('x-owner-key') || '';
-  if (key.length < 32) return reply({ error: 'Missing owner key' }, 401);
-  const owner = createHash('sha256').update(key).digest('hex'); // the raw key is never stored
+  let owner;try{owner=ownerOf(request);if(request.method!=='GET')await limit(owner,'chat-storage',90);}catch(e){return fail(e);}
   const param = new URL(request.url).searchParams.get('id');
   const id = Number(param);
   if (param !== null && !Number.isSafeInteger(id)) return reply({ error: 'Bad chat id' }, 400);
 
   try {
     if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL) return reply({ error: 'No database yet. Connect Neon (Postgres) in Vercel Storage.' }, 503);
-    await ready;
+    await ready();
 
     if (request.method === 'GET' && param === null) {
       const { rows } = await pool.query('SELECT id, title, pinned FROM chats WHERE owner = $1 ORDER BY pinned DESC, id DESC LIMIT 200', [owner]);
@@ -53,14 +52,14 @@ const handler = async (request) => {
       return reply({ ok: true });
     }
     if (request.method === 'PATCH') {
-      const { pinned } = await request.json();
+      const { pinned } = await readJSON(request,10000);
       await pool.query('UPDATE chats SET pinned = $3 WHERE owner = $1 AND id = $2', [owner, id, pinned === true]);
       return reply({ ok: true });
     }
     if (request.method !== 'PUT') return reply({ error: 'Method Not Allowed' }, 405);
 
-    const { title, messages } = await request.json();
-    if (typeof title !== 'string' || !Array.isArray(messages)) return reply({ error: 'Bad chat' }, 400);
+    const { title, messages } = await readJSON(request,3500000);
+    if (typeof title !== 'string' || !Array.isArray(messages) || messages.length>500 || messages.some(m=>!m||!['user','assistant'].includes(m.role)||typeof m.content!=='string')) return reply({ error: 'Bad chat' }, 400);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -83,6 +82,7 @@ const handler = async (request) => {
     }
     return reply({ ok: true });
   } catch (err) {
+    if(err.status)return fail(err);
     console.error('Database error:', err);
     return reply({ error: 'Database error' }, 500);
   }

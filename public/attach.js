@@ -55,21 +55,24 @@ const Attach = (() => {
       if (items.filter(i => i.image).length >= 4) throw new Error('You can add up to 4 photos at a time.');
       return { name, image: await photo(file) };
     }
-    if (file.size > 500e6) throw new Error(`${name} is over 500 MB.`);
+    if (file.size > 20e6) throw new Error(`${name} is over the 20 MB upload limit.`);
     let text, label;
-    if (/\.pdf$/i.test(name)) { const got = await pdf(file); if (typeof got !== 'string') return got; text = got; }
+    if (/\.pdf$/i.test(name)) { const got = await pdf(file); if (typeof got !== 'string') return got; text = got; try{text=(await NemotronReference.pdf(file))+'\n\n'+text;}catch(e){console.warn('Reference profile:',e.message);} }
+    else if (/\.pptx$/i.test(name)) { text=await NemotronReference.pptx(file); }
     else if (/\.docx$/i.test(name)) {
       await script(CDN + 'mammoth@1.11.0/mammoth.browser.min.js');
-      text = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
+      text = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;try{text=(await NemotronReference.docx(file))+'\n\n'+text;}catch(e){console.warn('Reference profile:',e.message);}
     } else if (/\.zip$/i.test(name)) {
       await script(CDN + 'jszip@3.10.1/dist/jszip.min.js');
       const zip = await JSZip.loadAsync(file);
       // leave out secrets, installed packages and generated files
       const skip = /(^|\/)(node_modules|\.git|\.netlify|__MACOSX)\/|(^|\/)(\.env[^\/]*|package-lock\.json)$|\.(pem|key)$/i;
       text = '';
-      for (const entry of Object.values(zip.files)) {
+      for (const entry of Object.values(zip.files).slice(0,500)) {
         if (text.length > MAX_TEXT) break;
         if (entry.dir || skip.test(entry.name)) continue;
+        if(!/\.(js|mjs|cjs|ts|tsx|jsx|py|java|c|cpp|h|md|json|sql|html|css|yml|yaml|go|rs|txt)$/i.test(entry.name))continue;
+        const declared=entry._data?.uncompressedSize;if(!Number.isFinite(declared)||declared>500000)continue;
         const body = await entry.async('string');
         if (!body.includes('\u0000')) text += `## ${entry.name}\n${body}\n\n`; // skips pictures and other binary files
       }

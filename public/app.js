@@ -14,7 +14,7 @@ try {
 
 async function api(method, id, body) {
   const res = await fetch('/api/chats' + (id ? `?id=${id}` : ''), {
-    method, headers: { 'X-Owner-Key': owner, 'Content-Type': 'application/json' },
+    method, headers: Workspace.headers(owner),
     body: body && JSON.stringify(body, (k, v) => k === 'images' ? undefined : v)
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -24,7 +24,7 @@ let queue = Promise.resolve(); // database writes run one at a time, in order
 const later = task => queue = queue.then(task).catch(err => console.warn('Database:', err.message));
 
 function cache() {
-  const write = trim => localStorage.setItem(KEY, JSON.stringify(chats, function (k, v) {
+  const write = trim => localStorage.setItem(KEY, JSON.stringify(chats.filter(c=>!c.temporary), function (k, v) {
     if (k === 'images') return undefined;
     // when the browser is full, chats already in the database keep only their title
     if (trim && k === 'messages' && this.synced && !this.dirty && this !== current) return null;
@@ -37,12 +37,13 @@ function cache() {
   }
 }
 function save(chat) {
+  if(chat?.temporary)return;
   if (chat) { chat.dirty = true; chat.rev = (chat.rev || 0) + 1; upload(chat); }
   cache();
 }
 function upload(chat) {
   later(async () => {
-    if (!owner || !chats.includes(chat) || !chat.messages) return;
+    if (!owner || !chats.includes(chat) || !chat.messages || chat.temporary) return;
     const rev = chat.rev;
     await api('PUT', chat.id, { title: chat.title, messages: chat.messages });
     await api('PATCH', chat.id, { pinned: !!chat.pinned });
@@ -54,7 +55,7 @@ function upload(chat) {
 }
 function sync() {
   if (!owner) return;
-  chats.filter(c => c.messages && (c.dirty || !c.synced)).forEach(upload); // includes your old chats
+  chats.filter(c => !c.temporary && c.messages && (c.dirty || !c.synced)).forEach(upload); // includes your old chats
   later(async () => {
     const saved = await api('GET'), ids = new Set(saved.map(s => s.id));
     // drop chats that were deleted on another device
@@ -93,10 +94,10 @@ async function setPasscode() {
     const key = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('');
     if (key === owner) return alert('This device already uses that passcode.');
     await queue;
-    for (const c of chats) c.messages ||= await api('GET', c.id); // load everything before switching
+    for (const c of chats.filter(c=>!c.temporary)) c.messages ||= await api('GET', c.id); // load everything before switching
     localStorage.setItem('nemotron-owner', owner = key);
     for (const c of chats) { c.synced = false; c.dirty = true; }
-    cache(); sync();
+    cache(); sync();Workspace.reload().catch(()=>{});
     alert('Sync is on for this device.');
   } catch (err) {
     alert('Couldn’t turn on sync: ' + err.message);
@@ -128,6 +129,7 @@ function render(el, md, done) {
     const box = make('div', 'code');
     pre.replaceWith(box);
     box.append(copyButton('Copy', pre.textContent), pre);
+    if(pre.querySelector('code.language-python, code.language-py')){const run=make('button','copy','Open in Python');run.type='button';run.onclick=()=>Workspace.pythonCode(pre.textContent);box.prepend(run);}
   });
   el.querySelectorAll('table').forEach(t => {
     const box = make('div', 'table'); t.replaceWith(box); box.append(t);
@@ -137,7 +139,7 @@ function render(el, md, done) {
     if (m && docs[m[1]]) p.replaceWith(Docs.card(docs[m[1]]));
   });
   if (el.dataset.model) el.append(make('p', 'note', 'Model: ' + el.dataset.model));
-  if (done) el.append(copyButton('Copy answer', shown.replace(/\[\[DOC\d+\]\]/g, '').trim() || md));
+  if (done){el.append(copyButton('Copy answer', shown.replace(/\[\[DOC\d+\]\]/g, '').trim() || md));const speak=make('button','copy','Read aloud');speak.type='button';speak.onclick=()=>Workspace.speak(shown);el.append(speak);if(el.dataset.metric){const rating=make('button','copy','Rate answer');rating.onclick=()=>Workspace.rate(el.dataset.metric);el.append(rating);}}
   if (stick) scroller.scrollTop = scroller.scrollHeight;
 }
 function bubble(m) {
@@ -145,10 +147,12 @@ function bubble(m) {
   for (const src of m.images || []) { const img = new Image(); img.src = src; img.alt = 'Attached photo'; el.append(img); }
   for (const name of m.names || []) el.append(make('span', 'file', '📎 ' + name));
   el.append(m.content);
+  const edit=make('button','copy edit-prompt','Edit / branch');edit.type='button';edit.onclick=()=>{if(controller||!current)return;const old=current,index=old.messages.indexOf(m);if(index<0)return;const branch={id:Date.now(),title:old.title+' (branch)',messages:structuredClone(old.messages.slice(0,index)),temporary:!!old.temporary};chats.unshift(branch);show(branch);input.value=m.content;Attach.set([...(m.files||[]),...(m.images||[]).map((image,i)=>({name:'Image '+(i+1),image}))]);resize();input.focus();};el.append(edit);
   return el;
 }
 const order = (a, b) => !!b.pinned - !!a.pinned || b.id - a.id; // pinned first, then newest
 function savePin(chat) {
+  if(chat.temporary)return;
   later(async () => {
     if (!chat.synced) return; // upload() sends it instead
     const pinned = !!chat.pinned;
@@ -161,9 +165,10 @@ function list() {
   chats.sort(order);
   $('title').textContent = current?.title || '';
   let group = '';
-  $('list').replaceChildren(...chats.flatMap(chat => {
+  const filter=$('chat-filter')?.value.toLowerCase()||'';
+  $('list').replaceChildren(...chats.filter(chat=>chat.title.toLowerCase().includes(filter)&&Workspace.matches(chat.id)).flatMap(chat => {
     const row = make('div', chat === current ? 'row on' : 'row');
-    const open = make('button', 'open', chat.title);
+    const open = make('button', 'open', (chat.temporary?'[Temporary] ':'')+chat.title);
     open.onclick = () => show(chat);
     const del = make('button', 'del', '×');
     del.setAttribute('aria-label', 'Delete chat');
@@ -173,6 +178,7 @@ function list() {
       cache();
       if (running?.chat === chat) controller.abort();
       current === chat ? show(null) : list();
+      if(chat.temporary)return;
       later(() => api('DELETE', chat.id).catch(err => {
         if (!chat.synced) return;
         chats.push(chat); chats.sort(order); cache(); list();
@@ -198,6 +204,7 @@ function list() {
 function show(chat) {
   if (chat && chat === current) { if (narrow.matches) body.classList.remove('drawer'); return; }
   current = chat; // an answer in another chat keeps going
+  if(chat)$('private-chat').checked=!!chat.temporary;
   busy(!!running && running.chat === chat);
   body.classList.toggle('home', !chat);
   if (narrow.matches) body.classList.remove('drawer');
@@ -258,7 +265,8 @@ function waitForAnswer(chat) {
 }
 async function ask(text, items = []) {
   if (controller) return;
-  const chat = current || { id: Date.now(), title: (text || items[0].name).slice(0, 48), messages: [] };
+  const chat = current || { id: Date.now(), title: (text || items[0].name).slice(0, 48), messages: [],temporary:$('private-chat').checked };
+  const assignment=!current&&!chat.temporary?Workspace.assign(chat.id).catch(e=>console.warn(e.message)):Promise.resolve();
   if (!current) { column.replaceChildren(); chats.unshift(chat); current = chat; body.classList.remove('home'); }
   const question = { role: 'user', content: text,
     names: items.map(i => i.name),
@@ -284,12 +292,12 @@ async function ask(text, items = []) {
   addEventListener('pagehide', leave, { once: true });
   let started = false, finished = false, stopped = false;
   try {
-    await queue; // the question must be in the database before the server can add the answer
-    if (!chat.synced || chat.dirty) throw new Error('Database save failed; background processing requires a saved chat.');
+    await assignment;await queue; // the question must be in the database before the server can add the answer
+    if (!chat.temporary&&(!chat.synced || chat.dirty)) throw new Error('Database save failed; background processing requires a saved chat.');
     const res = await fetch('/api/chat', {
       method: 'POST', signal: request.signal,
-      headers: { 'Content-Type': 'application/json', 'X-Owner-Key': owner },
-      body: JSON.stringify({ save: { id: chat.id, position: chat.messages.indexOf(question), question: question.content }, think: $('think').getAttribute('aria-pressed') === 'true', web: $('web').getAttribute('aria-pressed') === 'true', now: new Date().toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long' }), messages: payload(chat.messages.slice(-19)) })
+      headers: Workspace.headers(owner),
+      body: JSON.stringify({ ...Workspace.options(chat), older:chat.messages.length>19?chat.messages.slice(-39,-19).map(m=>m.role+': '+m.content.slice(0,900)).join('\n'):'', save: chat.temporary?undefined:{ id: chat.id, position: chat.messages.indexOf(question), question: question.content }, think: $('think').getAttribute('aria-pressed') === 'true', web: $('web').getAttribute('aria-pressed') === 'true', now: new Date().toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long' }), messages: payload(chat.messages.slice(-19)) })
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
     started = true;
@@ -308,6 +316,7 @@ async function ask(text, items = []) {
         const v = JSON.parse(data);
         if (typeof v !== 'string') {
           if (v.model) bot.dataset.model = v.model.split('/').pop();
+          if(v.metricId)bot.dataset.metric=v.metricId;
           if (v.notes) { question.notes = v.notes; cache(); }
           if (v.status && bot.classList.contains('thinking')) bot.textContent = v.status;
           if (v.error) problem = v.error;
@@ -340,7 +349,7 @@ async function ask(text, items = []) {
     if (!chat.messages.length) {
       chats = chats.filter(c => c !== chat);
       if (current === chat) current = null;
-      later(() => api('DELETE', chat.id));
+      if(!chat.temporary)later(() => api('DELETE', chat.id));
       cache();
     } else save(chat);
     list();
@@ -369,6 +378,9 @@ input.onkeydown = e => {
   }
 };
 $('new').onclick = $('top-new').onclick = () => show(null);
+$('chat-filter').oninput=list;
+$('private-chat').onchange=()=>{if(current){const want=$('private-chat').checked;show(null);$('private-chat').checked=want;}};
+Workspace.init({owner:()=>owner, current:()=>current, refresh:list, fill:text=>{input.value=text;resize();input.focus();}, open:id=>{const c=chats.find(c=>c.id===Number(id));if(c)show(c);}, newChat:()=>show(null)});
 const track = () => $('down').hidden = body.classList.contains('home') || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
 scroller.onscroll = track;
 new ResizeObserver(track).observe(column);
@@ -380,7 +392,7 @@ narrow.onchange = () => body.classList.toggle('drawer', !narrow.matches);
 
 // keep the composer above the iPhone keyboard
 const fit = () => {
-  if (visualViewport.scale > 1.01) return;
+  if (!window.visualViewport || visualViewport.scale > 1.01) return;
   document.documentElement.style.setProperty('--app', visualViewport.height + 'px');
   scrollTo(0, 0);
 };

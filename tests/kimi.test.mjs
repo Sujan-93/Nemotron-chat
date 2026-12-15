@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SUPER,ULTRA,KIMI,BACKUP,preferredModel,modelCandidates,modelOptions,supportsImages} from '../lib/models.mjs';
+test('manual model takes precedence over automatic route',()=>{assert.equal(preferredModel({selection:KIMI,mode:'instant'}),KIMI);assert.equal(preferredModel({selection:ULTRA,mode:'developer'}),ULTRA);});
+test('automatic routing preserves routine and reasoning choices; Kimi for knowledge work',()=>{assert.equal(preferredModel({ask:'Hello'}),SUPER);assert.equal(preferredModel({mode:'instant',ask:'debug code'}),SUPER);assert.equal(preferredModel({mode:'reasoning',routed:ULTRA}),ULTRA);for(const mode of ['developer','research','agent','artifact'])assert.equal(preferredModel({mode}),KIMI);assert.equal(preferredModel({ask:'Create a PowerPoint'}),KIMI);});
+test('native image capability and fallback order',()=>{assert.equal(preferredModel({hasImages:true,routed:ULTRA}),SUPER);assert.equal(supportsImages(KIMI),true);assert.equal(supportsImages(ULTRA),false);assert.deepEqual(modelCandidates(KIMI,true),[KIMI,SUPER,ULTRA,BACKUP]);assert.deepEqual(modelCandidates(ULTRA),[ULTRA,SUPER,BACKUP]);});
+test('Kimi request does not leak Nemotron specific settings',()=>{assert.deepEqual(modelOptions(KIMI),{reasoning_effort:'low'});assert.deepEqual(modelOptions(KIMI,{think:true}),{reasoning_effort:'high'});assert.equal(modelOptions(SUPER,{think:true}).chat_template_kwargs.enable_thinking,true);});

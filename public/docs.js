@@ -38,6 +38,7 @@ const Docs = (() => {
 
   // ---------- PDF ----------
   async function toPdf(md, name) {
+    const parsed=NemotronDesign.parse(md),cfg=parsed.design; md=parsed.body; if(parsed.raw.pages&&!cfg.pages)throw Error('Exact PDF count must be between 1 and 60.'); const col=NemotronDesign.color;
     await script(CDN + 'pdfmake@0.2.20/build/pdfmake.min.js');
     await script(CDN + 'pdfmake@0.2.20/build/vfs_fonts.js');
     const pr = toks => runs(toks).map(r => ({
@@ -51,39 +52,44 @@ const Docs = (() => {
         case 'list': return { [t.ordered ? 'ol' : 'ul']: t.items.map(i => ({ stack: i.tokens.map(block).filter(Boolean), margin: [0, 0, 0, 2] })),
           start: t.ordered ? (t.start || 1) : undefined, margin: [0, 0, 0, 8] };
         case 'table': {
-          const cell = (c, head) => ({ text: pr(c.tokens), bold: head, fillColor: head ? '#f0f0f0' : undefined, margin: [2, 3, 2, 3] });
+          const cell = (c, head) => ({ text: pr(c.tokens), bold: head, fillColor: head ? col(cfg.primary) : undefined, color: head ? col(NemotronDesign.readable('FFFFFF',cfg.primary)) : col(NemotronDesign.readable(cfg.text,cfg.background)), margin: [2, 3, 2, 3] });
           return { table: { headerRows: 1, dontBreakRows: true, widths: t.header.map(() => '*'),
             body: [t.header.map(c => cell(c, true)), ...t.rows.map(r => r.map(c => cell(c, false)))] },
             layout: { hLineColor: () => '#cccccc', vLineColor: () => '#cccccc', hLineWidth: () => .5, vLineWidth: () => .5 }, margin: [0, 0, 0, 10] };
         }
         case 'code': return { table: { widths: ['*'], body: [[{ text: t.text, fontSize: 8.5, preserveLeadingSpaces: true, margin: [6, 4, 6, 4] }]] },
           layout: { fillColor: () => '#f5f5f5', hLineWidth: () => 0, vLineWidth: () => 0 }, margin: [0, 0, 0, 10] };
-        case 'blockquote': return { stack: t.tokens.map(block).filter(Boolean), margin: [14, 0, 0, 8], color: '#444444', italics: true };
+        case 'blockquote': return { stack: t.tokens.map(block).filter(Boolean), margin: [14, 0, 0, 8], color:col(NemotronDesign.readable(cfg.text,cfg.background)), italics: true };
         case 'hr': return { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 483, y2: 0, lineWidth: .5, lineColor: '#999999' }], margin: [0, 6, 0, 10] };
         default: return null;
       }
     };
+    const groups=NemotronDesign.pageGroups(md); if(cfg.pages&&groups.length!==cfg.pages)throw Error('Requested '+cfg.pages+' pages, but the AI supplied '+groups.length+' page groups. Ask it to regenerate using one group per page.');
+    const content=groups.flatMap((g,i)=>{const nodes=lex(g).map(block).filter(Boolean);if(i&&nodes.length)nodes[0].pageBreak='before';return nodes;});
     const def = {
-      content: lex(md).map(block).filter(Boolean),
-      pageMargins: [56, 56, 56, 60], info: { title: name },
-      defaultStyle: { fontSize: 11, lineHeight: 1.25 },
-      styles: { h1: { fontSize: 22, bold: true, margin: [0, 0, 0, 10] }, h2: { fontSize: 16, bold: true, margin: [0, 14, 0, 6] },
+      content, pageSize:cfg.pageSize,pageOrientation:cfg.orientation,background:cfg.background==='FFFFFF'?undefined:(page,size)=>({canvas:[{type:'rect',x:0,y:0,w:size.width,h:size.height,color:col(cfg.background)}]}),
+      pageMargins: [cfg.margin,cfg.margin,cfg.margin,cfg.margin+4], info: { title: name },
+      defaultStyle: { fontSize: cfg.bodySize, lineHeight: 1.25,color:col(NemotronDesign.readable(cfg.text,cfg.background)) },
+      styles: { h1: { fontSize: cfg.headingSize, color:col(NemotronDesign.readable(cfg.primary,cfg.background)), bold: true, margin: [0, 0, 0, 10] }, h2: { fontSize: Math.max(13,cfg.headingSize-6),color:col(NemotronDesign.readable(cfg.accent,cfg.background)), bold: true, margin: [0, 14, 0, 6] },
         h3: { fontSize: 13, bold: true, margin: [0, 10, 0, 4] }, h4: { fontSize: 11.5, bold: true, margin: [0, 8, 0, 4] } },
-      footer: (cur, count) => ({ text: `${cur} / ${count}`, alignment: 'center', fontSize: 8, color: '#777777' })
+      header:cfg.header?{text:cfg.header,alignment:'right',margin:[cfg.margin,18,cfg.margin,0],fontSize:9,color:col(NemotronDesign.readable(cfg.accent,cfg.background))}:undefined,
+      footer: cfg.pageNumbers?(cur, count) => ({ text: `${cur} / ${count}`, alignment: 'center', fontSize: 8, color: col(NemotronDesign.readable(cfg.text,cfg.background)) }):undefined
     };
-    return new Promise((ok, fail) => { try { pdfMake.createPdf(def).getBlob(ok); } catch (e) { fail(e); } });
+    const make=()=>new Promise((ok, fail) => { try { pdfMake.createPdf(def).getBlob(ok); } catch (e) { fail(e); } });
+    let blob=await make();if(cfg.pages){let r=await NemotronBrowserQA.inspectPDF(blob,cfg.pages,false);for(let attempt=0;r.count!==cfg.pages&&attempt<4;attempt++){def.defaultStyle.fontSize=Math.max(9,cfg.bodySize-(attempt+1)*.5);def.defaultStyle.lineHeight=Math.max(1.08,1.25-(attempt+1)*.04);def.pageMargins=def.pageMargins.map(v=>Math.max(32,v-4));blob=await make();r=await NemotronBrowserQA.inspectPDF(blob,cfg.pages,false);}if(r.count!==cfg.pages)throw Error('Cannot fit the full content into '+cfg.pages+' pages at readable settings (actual '+r.count+'). Regenerate with shorter page groups. No incorrect PDF was downloaded.');}return blob;
   }
 
   // ---------- Word ----------
   async function toDocx(md, name) {
     await script(CDN + 'docx@9.5.1/dist/index.iife.js');
+    const {body,design:cfg}=NemotronDesign.parse(md);md=body;
     const D = docx, numberings = [];
     const HEAD = [null, D.HeadingLevel.HEADING_1, D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_3, D.HeadingLevel.HEADING_4, D.HeadingLevel.HEADING_5, D.HeadingLevel.HEADING_6];
     const tr = toks => runs(toks).map(r => {
       if (r.text === '\n') return new D.TextRun({ break: 1 });
       const run = new D.TextRun({ text: r.text, bold: r.bold, italics: r.italics, strike: r.strike,
-        font: r.code ? 'Consolas' : undefined, shading: r.code ? { type: D.ShadingType.CLEAR, fill: 'EEEEEE' } : undefined,
-        color: r.link ? '0000EE' : undefined, underline: r.link ? {} : undefined });
+        font: r.code ? 'Consolas' : cfg.bodyFont, shading: r.code ? { type: D.ShadingType.CLEAR, fill: 'EEEEEE' } : undefined,
+        color: r.link ? '0000EE' : NemotronDesign.readable(cfg.text,'FFFFFF'), underline: r.link ? {} : undefined });
       return r.link ? new D.ExternalHyperlink({ link: r.link, children: [run] }) : run;
     });
     const line = { type: D.BorderStyle.SINGLE, size: 6, color: '999999', space: 1 };
@@ -91,7 +97,7 @@ const Docs = (() => {
       const out = [];
       const quote = o.quote ? { indent: { left: 400 }, border: { left: { ...line, size: 12, space: 8 } } } : {};
       for (const t of tokens) {
-        if (t.type === 'heading') out.push(new D.Paragraph({ heading: HEAD[t.depth], children: tr(t.tokens), spacing: { before: 240, after: 100 } }));
+        if (t.type === 'heading') out.push(new D.Paragraph({ heading: HEAD[t.depth], children: runs(t.tokens).map(r=>new D.TextRun({text:r.text,bold:true,font:cfg.headingFont,size:Math.round((t.depth===1?cfg.headingSize:Math.max(13,cfg.headingSize-6))*2),color:NemotronDesign.readable(cfg.primary,'FFFFFF')})), spacing: { before: 240, after: 100 } }));
         else if (t.type === 'paragraph' || t.type === 'text') out.push(new D.Paragraph({ children: tr(inlineOf(t)), spacing: { after: 120 }, ...quote, ...(o.list || {}) }));
         else if (t.type === 'list') {
           let ref;
@@ -113,9 +119,9 @@ const Docs = (() => {
             }
           }
         } else if (t.type === 'table') {
-          const cell = (c, head) => new D.TableCell({ shading: head ? { type: D.ShadingType.CLEAR, fill: 'F0F0F0' } : undefined,
+          const cell = (c, head) => new D.TableCell({ shading: head ? { type: D.ShadingType.CLEAR, fill: cfg.primary } : undefined,
             margins: { top: 60, bottom: 60, left: 100, right: 100 },
-            children: [new D.Paragraph({ children: runs(c.tokens).map(r => new D.TextRun({ text: r.text, bold: head || r.bold, italics: r.italics })) })] });
+            children: [new D.Paragraph({ children: runs(c.tokens).map(r => new D.TextRun({ text: r.text, bold: head || r.bold, italics: r.italics,color:head?NemotronDesign.readable('FFFFFF',cfg.primary):NemotronDesign.readable(cfg.text,'FFFFFF') })) })] });
           out.push(new D.Table({ width: { size: 100, type: D.WidthType.PERCENTAGE },
             rows: [new D.TableRow({ tableHeader: true, children: t.header.map(c => cell(c, true)) }), ...t.rows.map(r => new D.TableRow({ children: r.map(c => cell(c, false)) }))] }));
           out.push(new D.Paragraph({ text: '', spacing: { after: 120 } }));
@@ -128,11 +134,12 @@ const Docs = (() => {
       }
       return out;
     }
-    const children = blocks(lex(md));
+    const children=NemotronDesign.pageGroups(md).flatMap((g,i)=>[...(i?[new D.Paragraph({children:[new D.PageBreak()]})]:[]),...blocks(lex(g))]);
+    const dims={A4:[11906,16838],LETTER:[12240,15840],A5:[8391,11906],LEGAL:[12240,20160]}[cfg.pageSize];const margins=Math.round(cfg.margin*20);
     const doc = new D.Document({ creator: 'Nemotron Desk', title: name, numbering: { config: numberings },
-      styles: { default: { document: { run: { font: 'Calibri', size: 22 } } } },
-      sections: [{ footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER,
-        children: [new D.TextRun({ children: [D.PageNumber.CURRENT], size: 16, color: '777777' })] })] }) }, children }] });
+      styles: { default: { document: { run: { font: cfg.bodyFont, size: Math.round(cfg.bodySize*2),color:NemotronDesign.readable(cfg.text,'FFFFFF') } } } },
+      sections: [{ properties:{page:{size:{width:cfg.orientation==='landscape'?dims[1]:dims[0],height:cfg.orientation==='landscape'?dims[0]:dims[1],orientation:cfg.orientation==='landscape'?D.PageOrientation.LANDSCAPE:D.PageOrientation.PORTRAIT},margin:{top:margins,bottom:margins,left:margins,right:margins}}}, headers:cfg.header?{default:new D.Header({children:[new D.Paragraph({text:cfg.header})]})}:undefined, footers: cfg.pageNumbers?{ default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER,
+        children: [new D.TextRun({ children: [D.PageNumber.CURRENT], size: 16, color: '777777' })] })] }) }:undefined, children }] });
     return D.Packer.toBlob(doc);
   }
 
@@ -191,9 +198,10 @@ const Docs = (() => {
   async function toPptx(md, name) {
     try {
       const key = localStorage.getItem('nemotron-owner');
-      const res = await fetch('/api/artifacts', {method:'POST',headers:{'Content-Type':'application/json','X-Owner-Key':key||''},body:JSON.stringify({name,body:md})});
+      const res = await fetch('/api/artifacts', {method:'POST',headers:Workspace.headers(key||''),body:JSON.stringify({name,body:md})});
       if(res.ok) return await res.blob();
     } catch {}
+    console.warn('Server deck unavailable; using editable browser fallback without generated images.');
     await script(CDN + 'pptxgenjs@4.0.1/dist/pptxgen.bundle.js');
     return NemotronDeck(PptxGenJS, md, name).write({ outputType: 'blob' });
   }
@@ -218,12 +226,12 @@ const Docs = (() => {
     }).filter(Boolean).join('\n\n');
     return walk(lex(md)) + '\n';
   }
-  const toHtml = (md, name) => `<!DOCTYPE html>
+  const toHtml = (md, name) => {const {body,design:cfg}=NemotronDesign.parse(md);md=body;return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name.replace(/[<&]/g, '')}</title>
-<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:16px/1.7 Georgia,serif;color:#111}h1,h2,h3{font-family:system-ui,sans-serif;line-height:1.3}
+<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${cfg.bodySize+3}px/1.7 ${cfg.bodyFont},sans-serif;color:#${cfg.text};background:#${cfg.background}}h1,h2,h3{font-family:${cfg.headingFont},sans-serif;line-height:1.3;color:#${cfg.primary}}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}th{background:#f0f0f0}
 pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-family:Consolas,monospace;font-size:.9em}blockquote{border-left:3px solid #111;margin-left:0;padding-left:14px;color:#444}</style></head>
-<body>${DOMPurify.sanitize(marked.parse(md, { gfm: true }))}</body></html>`;
+<body>${DOMPurify.sanitize(marked.parse(md, { gfm: true }))}</body></html>`;};
 
 
   // ---------- Previews ----------
@@ -241,7 +249,7 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
   }
 
   async function showPreview(doc, box) {
-    const f = doc.format, md = doc.body;
+    const f = doc.format, md = doc.body, cleanMd=NemotronDesign.parse(md).body.replace(/^\s*\[pagebreak\]\s*$/gmi,'');
     box.className = 'docPreview'; box.replaceChildren();
     if (f === 'pdf') {
       doc.blob ||= await build(f, doc.name, md);
@@ -258,9 +266,10 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
       }
       if (pdf.numPages > 12) box.append(el('p', 'more', `Showing 12 of ${pdf.numPages} pages. Download to see all.`));
     } else if (f === 'docx') {
-      const p = el('div', 'sheet paper'); p.innerHTML = safe(md); box.append(p);
+      const p = el('div', 'sheet paper'); p.innerHTML = safe(cleanMd); box.append(p);
     } else if (f === 'pptx') {
-      for (const s of slidesOf(md)) {
+      for (const parsed of NemotronParseDeck(md, doc.name)) {
+        const s = {...parsed, items: parsed.items.map(text => ({text, bullet:true})), table: parsed.table.length ? parsed.table.map(r => r.map(text => ({text}))) : null};
         const slide = el('div', 'sheet slide' + (s.cover ? ' cover' : '')), inner = el('div', 'slideIn');
         inner.append(el('h4', '', s.title));
         if (s.cover) { if (s.items[0]) inner.append(el('p', '', s.items.map(i => i.text).join(' · '))); }
@@ -275,7 +284,7 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
         slide.append(inner); box.append(slide);
       }
     } else if (f === 'xlsx' || f === 'csv') {
-      const sheets = f === 'xlsx' ? sheetsOf(md) : [{ name: 'Data', rows: lex(md).filter(t => t.type === 'table').flatMap(t => [t.header, ...t.rows].map(r => r.map(c => plain(c.tokens)))) }];
+      const sheets = f === 'xlsx' ? sheetsOf(cleanMd) : [{ name: 'Data', rows: lex(cleanMd).filter(t => t.type === 'table').flatMap(t => [t.header, ...t.rows].map(r => r.map(c => plain(c.tokens)))) }];
       if (!sheets.length || !sheets[0].rows.length) throw new Error('No table found, so there is nothing to show.');
       const tabs = el('div', 'tabs'), holder = el('div', 'sheet gridHolder');
       const open = n => { holder.replaceChildren(gridOf(sheets[n].rows)); [...tabs.children].forEach((b, i) => b.classList.toggle('on', i === n)); };
@@ -292,8 +301,9 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
   async function build(format, name, md) {
     if (format === 'pdf') return toPdf(md, name);
     if (format === 'docx') return toDocx(md, name);
-    if (format === 'xlsx') return toXlsx(md);
-    if (format === 'pptx') return toPptx(md, name);
+    if (format === 'xlsx') return toXlsx(NemotronDesign.parse(md).body);
+    if (format === 'pptx') {const {design,raw}=NemotronDesign.parse(md);if(raw.slides&&!design.slides)throw Error('Exact slide count supports 1–100 slides.');const blob=await toPptx(md,name);if(design.slides){const r=await NemotronBrowserQA.inspectPPTX(blob);if(r.count!==design.slides)throw Error('Expected '+design.slides+' slides but generated '+r.count+'. Ask the AI to regenerate.');}return blob;}
+    if(format!=='html')md=NemotronDesign.parse(md).body.replace(/^\s*\[pagebreak\]\s*$/gmi,'');
     const text = format === 'csv' ? toCsv(md) : format === 'txt' ? toText(md) : format === 'html' ? toHtml(md, name) : md;
     return new Blob([format === 'csv' ? '\ufeff' + text : text], { type: MIME[format] + ';charset=utf-8' });
   }
@@ -327,7 +337,7 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
     const kind = document.createElement('span'); kind.textContent = words ? `Writing… ${words} words` : 'Starting to write…';
     info.append(title, kind); head.append(dot, info);
     const page = document.createElement('div'); page.className = 'sheet paper docLive';
-    if (doc.body) page.innerHTML = safe(doc.body);
+    if (doc.body) page.innerHTML = safe(NemotronDesign.parse(doc.body).body.replace(/^\s*\[pagebreak\]\s*$/gmi,''));
     const cursor = document.createElement('span'); cursor.className = 'cursor';
     (page.lastElementChild && !/^(TABLE|PRE|UL|OL)$/.test(page.lastElementChild.tagName) ? page.lastElementChild : page).append(cursor);
     el.append(head, page);
@@ -345,8 +355,13 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
     info.append(title, kind);
     const view = document.createElement('button'); view.type = 'button'; view.textContent = 'Preview';
     const get = document.createElement('button'); get.type = 'button'; get.className = 'primary'; get.textContent = 'Download';
-    head.append(info, view, get);
+    const qa=document.createElement('button');qa.type='button';qa.textContent='Quality check';
+    const edit=document.createElement('button');edit.type='button';edit.textContent='Edit';edit.onclick=()=>Workspace.editArtifact(doc);
+    head.append(info, view, edit, ...( ['pdf','pptx'].includes(doc.format)?[qa]:[]), get);
     const preview = document.createElement('div'); preview.className = 'docPreview'; preview.hidden = true;
+    const report=document.createElement('div');report.className='docPreview note';report.hidden=true;
+    async function check(blob){const cfg=NemotronDesign.parse(doc.body).design;const r=doc.format==='pdf'?await NemotronBrowserQA.inspectPDF(blob,cfg.pages,true):await NemotronBrowserQA.inspectPPTX(blob);if(doc.format==='pptx'&&cfg.slides&&r.count!==cfg.slides)r.issues.unshift('Slide count is '+r.count+'; requested '+cfg.slides+'.');report.hidden=false;report.replaceChildren();const line=document.createElement('p');line.textContent=r.issues.length?'Quality check: '+r.issues.length+' possible issue(s)':'Quality check: no issues detected by available checks';report.append(line);for(const msg of [...r.issues,...r.notes]){const p=document.createElement('p');p.textContent=msg;report.append(p);}return r;}
+    qa.onclick=async()=>{qa.disabled=true;try{doc.blob ||= await build(doc.format,doc.name,doc.body);await check(doc.blob);}catch(e){report.hidden=false;report.textContent=e.message;}finally{qa.disabled=false;}};
     view.onclick = async () => {
       preview.hidden = !preview.hidden; view.textContent = preview.hidden ? 'Preview' : 'Hide';
       if (preview.hidden || preview.dataset.ready) return;
@@ -359,6 +374,7 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
       get.disabled = true; get.textContent = 'Making…';
       try {
         const blob = doc.blob ||= await build(doc.format, doc.name, doc.body);
+        if(['pdf','pptx'].includes(doc.format)){try{const r=await check(blob);if(doc.format==='pptx'&&NemotronDesign.parse(doc.body).design.slides&&r.count!==NemotronDesign.parse(doc.body).design.slides){get.textContent='Download';get.disabled=false;alert('Exact slide count could not be satisfied. Please regenerate.');return;}if(r.issues.length&&!confirm('Quality checker found possible layout issues. Download anyway?')){get.textContent='Download';get.disabled=false;return;}}catch(e){report.hidden=false;report.textContent='Quality check unavailable: '+e.message;if(!confirm('Quality check unavailable. Download anyway?')){get.textContent='Download';get.disabled=false;return;}}}
         const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${doc.name}.${doc.format}` });
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -366,7 +382,7 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
       } catch (e) { alert(e.message || 'Couldn’t make the file.'); get.textContent = 'Download'; }
       get.disabled = false;
     };
-    el.append(head, preview);
+    el.append(head, preview, report);
     return el;
   }
 

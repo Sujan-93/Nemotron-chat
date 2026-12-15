@@ -7,7 +7,7 @@
 <title>Nemotron Desk</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="workspace.css?v=4.1">
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+
 <link rel="stylesheet" href="style.css?v=5">
 <style>
 .pin{padding:0 4px;filter:grayscale(1);opacity:.35}.pin.active{filter:none;opacity:1}
@@ -157,6 +157,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 .nd-image-actions button:hover:not(:disabled){background:#343434}
 @media(max-width:360px){#form #image-tool{width:30px;height:30px}#form .compact-tools{gap:4px}}
 </style>
+<link rel="stylesheet" href="release.css?v=7.1">
 </head>
 <body class="home">
 <aside id="side">
@@ -185,25 +186,21 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
       <div id="chips"></div>
       <input id="file" type="file" multiple hidden>
       <textarea id="input" rows="1" aria-label="Your message" placeholder="Ask anything…"></textarea>
+      <div class="release-toolbar">
+        <button id="plus" type="button" aria-label="Add photos or files"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button id="image-tool" type="button" title="Create or edit an image" aria-label="Create or edit an image"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="15" cy="8" r="2"/><path d="m3 17 6-6 5 5 3-3 4 4"/></svg></button><button id="web" type="button" aria-pressed="true" title="Allow web search" aria-label="Allow web search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></svg></button><button id="think" type="button" aria-pressed="false" title="Deep thinking" aria-label="Deep thinking"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-5.8-1A4 4 0 0 0 4 11a4 4 0 0 0 2 7 3 3 0 0 0 6 1V5Zm0 0a3 3 0 0 1 5.8-1A4 4 0 0 1 20 11a4 4 0 0 1-2 7 3 3 0 0 1-6 1M7 8c2 0 3 1 3 3m7-3c-2 0-3 1-3 3M7 15c2 0 3-1 3-3m7 3c-2 0-3-1-3-3"/></svg></button>
+        <span class="toolbar-spacer"></span><details id="composer-settings"><summary aria-label="Model and chat settings"><span id="model-chip">Auto</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-panel"><div class="settings-title">Chat settings</div>
       <div class="workspace-controls compact-selects">
         <label class="compact-select"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 9 9-4M12 12 3 8m9 4v9"/></svg><span class="select-copy"><span class="select-label">Model</span><select id="ai-model" aria-label="AI model" title="Maximum intelligence sends your conversation and relevant evidence to configured NVIDIA and Google models for synthesis. Additional usage limits apply."><option value="auto">Auto</option><option value="nvidia/nemotron-3.5-super-vl-120b-a12b">Nemotron Super VL</option><option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron Ultra</option><option value="moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro</option><option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option><option value="ensemble">Maximum intelligence</option></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></label>
         <label class="compact-select"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/></svg><span class="select-copy"><span class="select-label">Mode</span><select id="ai-mode" aria-label="AI mode"></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></label>
       </div>
+      <label class="compact-select image-quality-setting"><span class="select-copy"><span class="select-label">Image quality</span><select id="image-quality" aria-label="Image quality" title="Studio uses 25 inference steps and more Cloudflare quota."><option value="high">High · FLUX 9B</option><option value="fast">Fast · FLUX 4B</option><option value="studio">Studio · FLUX dev (higher cost)</option></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></label>
       <div class="compact-switches">
         <label class="compact-switch"><span>Memory</span><input id="memory-on" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
         <label class="compact-switch"><span>Temporary</span><input id="private-chat" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
       </div>
-      <div class="compact-tools">
-        <button id="image-tool" type="button" title="Create or edit an image" aria-label="Create or edit an image"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="15" cy="8" r="2"/><path d="m3 17 6-6 5 5 3-3 4 4"/></svg></button>
-        <button id="web" type="button" aria-pressed="true" title="Search the web"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></svg><span>Web</span></button>
-        <button id="think" type="button" aria-pressed="false" title="Deep thinking"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-5.8-1A4 4 0 0 0 4 11a4 4 0 0 0 2 7 3 3 0 0 0 6 1V5Zm0 0a3 3 0 0 1 5.8-1A4 4 0 0 1 20 11a4 4 0 0 1-2 7 3 3 0 0 1-6 1M7 8c2 0 3 1 3 3m7-3c-2 0-3 1-3 3M7 15c2 0 3-1 3-3m7 3c-2 0-3-1-3-3"/></svg><span>Deep thinking</span></button>
-      </div>
-      <div class="bar compact-bar">
-        <button id="plus" type="button" aria-label="Add photos or files"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <span id="voice-status" role="status" aria-live="polite"></span>
-        <button type="button" id="voice-in" aria-label="Start dictation" aria-pressed="false" title="Start dictation"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button>
-        <button id="send" type="submit" aria-label="Send">↑</button>
-      </div>
+</div></details>
+        <button type="button" id="voice-in" aria-label="Start dictation" aria-pressed="false" title="Start dictation"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button><button id="send" type="submit" aria-label="Send"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
+      </div><span id="voice-status" role="status" aria-live="polite"></span>
     </form>
   </footer>
 </div>
@@ -215,8 +212,8 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 <script src="attach.js?v=8"></script>
 <script src="deck.js?v=3"></script>
 <script src="docs.js?v=6"></script>
-<script src="workspace.js?v=4.1.1"></script>
-<script src="app.js?v=16.1"></script>
+<script src="workspace.js?v=5"></script>
+<script src="app.js?v=18"></script>
 <script>
 
 (() => {
@@ -306,7 +303,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   byId('quick-actions').addEventListener('click',e=>{
     const action=e.target.closest('button[data-action]')?.dataset.action;if(!action)return;
     cancel();
-    if(action==='web'&&byId('web').getAttribute('aria-pressed')!=='true')byId('web').click();
+    if(action==='web'){if(byId('web').getAttribute('aria-pressed')!=='true')byId('web').click();if(!input.value.trim())input.value='Search the web for ';}
     if(action==='slides'&&!input.value.trim())input.value='Create a PowerPoint presentation with illustrations about ';
     if(action==='write'&&!input.value.trim())input.value='Help me write or edit ';
     input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();
@@ -340,8 +337,9 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   const isImagePrompt=(q,hasPhoto)=>{
     q=String(q||'').trim();
     if(/^(?:how|why|what|can you explain|tell me how|write (?:code|a prompt)|explain)\b/i.test(q))return false;
-    return /^(?:please\s+)?(?:can you\s+|could you\s+)?(?:create|generate|draw|render|make|design)\s+(?:(?:me\s+)?(?:an?\s+|the\s+|some\s+|standalone\s+|realistic\s+|photorealistic\s+)*)?(?:image|photo(?:graph)?|illustration|picture|artwork|wallpaper|logo|poster|sticker)\b/i.test(q)||/^(?:please\s+)?(?:can you\s+|could you\s+)?(?:edit|modify|retouch|transform|restyle|recolor|redesign|enhance|restore)\s+(?:(?:this|that|the|my|uploaded|previous|attached|an?)\s+)*(?:image|photo(?:graph)?|picture|illustration|artwork)\b/i.test(q)||hasPhoto&&/^(?:please\s+)?(?:change|remove|replace|add|turn|make|crop|colorize|colourize|convert|erase)\b/i.test(q);
+    return /^(?:please\s+)?(?:can you\s+|could you\s+)?(?:create|generate|draw|render|make|design)\s+(?:(?:me\s+)?(?:an?\s+|the\s+|some\s+|standalone\s+|realistic\s+|photorealistic\s+)*)?(?:image|photo(?:graph)?|illustration|picture|artwork|wallpaper|logo|poster|sticker|drawing|painting|sketch|concept art)\b/i.test(q)||(/^(?:please\s+)?(?:can you\s+|could you\s+)?(?:draw|illustrate|paint|sketch)\s+.+/i.test(q)&&!/\b(?:diagram|graph|flowchart|chart|table|code|architecture|equation|ui|interface|website|app)\b/i.test(q))||/^(?:please\s+)?(?:can you\s+|could you\s+)?(?:edit|modify|retouch|transform|restyle|recolor|redesign|enhance|restore)\s+(?:(?:this|that|the|my|uploaded|previous|attached|an?)\s+)*(?:image|photo(?:graph)?|picture|illustration|artwork)\b/i.test(q)||hasPhoto&&/^(?:please\s+)?(?:change|remove|replace|add|turn|make|crop|colorize|colourize|convert|erase)\b/i.test(q);
   };
+  window.NemotronIsImagePrompt=isImagePrompt;
   function preparePrompt(){
     const editing=Attach.items.some(i=>i.image);
     if(!isImagePrompt(input.value,editing)) input.value=(editing?'Edit this image: ':'Create an image: ')+input.value;
@@ -353,11 +351,11 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   async function referenceJPEG(source){
     const img=new Image();img.src=source;await img.decode();
     if(!img.naturalWidth||!img.naturalHeight)throw Error('The reference image could not be decoded.');
-    const scale=Math.min(1,480/Math.max(img.naturalWidth,img.naturalHeight));
+    const scale=Math.min(1,511/Math.max(img.naturalWidth,img.naturalHeight));
     const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
     const ctx=c.getContext('2d');if(!ctx)throw Error('Image resizing is not available in this browser.');
     ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
-    return c.toDataURL('image/jpeg',0.87);
+    return c.toDataURL('image/jpeg',0.94);
   }
   const originalSubmit=form.onsubmit;let preparing=false;
   if(typeof originalSubmit==='function')form.onsubmit=function(e){
@@ -399,10 +397,10 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
         let blob;
         if(temp){const s=atob(match[2]),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);blob=new Blob([b],{type:match[1]});}
         else {const r=await fetch('/api/chat?image='+encodeURIComponent(match[1]),{headers:Workspace.headers(),cache:'no-store'});if(!r.ok)throw Error('Image not available (HTTP '+r.status+').');blob=await r.blob();}
-        if(!/^image\/(png|jpeg|webp)$/.test(blob.type)||blob.size>2500000)throw Error('Unexpected image format or size.');
+        if(!/^image\/(png|jpeg|webp)$/.test(blob.type)||blob.size>4000000)throw Error('Unexpected image format or size.');
         if(!card.isConnected)return;cleanCard(card);source=URL.createObjectURL(blob);tracked.set(card,source);
         extension=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';picture.src=source;await picture.decode();
-        if(!card.isConnected){cleanCard(card);return;}picture.hidden=false;status.hidden=true;download.disabled=false;edit.disabled=false;
+        if(!card.isConnected){cleanCard(card);return;}const scroll=$('scroll');const stick=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;picture.hidden=false;const model=el.dataset.model;label.textContent='AI-generated image · '+picture.naturalWidth+' × '+picture.naturalHeight+(model&&model.startsWith('flux-')?' · '+({'flux-2-klein-4b':'FLUX 4B','flux-2-klein-9b':'FLUX 9B','flux-2-dev':'FLUX Dev'}[model]||model):'');status.hidden=true;download.disabled=false;edit.disabled=false;if(stick)scroll.scrollTop=scroll.scrollHeight;
       }catch(err){status.hidden=false;status.textContent=err.message||'Could not load the image.';retry.hidden=false;}
     }
     retry.onclick=load;
@@ -427,5 +425,12 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 })();
 </script>
 
+<script>
+(()=>{const d=document.getElementById('composer-settings'), m=document.getElementById('ai-model'), chip=document.getElementById('model-chip');
+ const quality=document.getElementById('image-quality');try{quality.value=['fast','studio'].includes(localStorage.getItem('nd-image-quality'))?localStorage.getItem('nd-image-quality'):'high';quality.addEventListener('change',()=>localStorage.setItem('nd-image-quality',quality.value));}catch{}
+ const update=()=>{const short={auto:'Auto',ensemble:'Maximum','gemini-4-hydrogen':'Gemini','moonshotai/kimi-k3.1-pro':'Kimi','nvidia/nemotron-3-ultra-550b-a55b':'Ultra','nvidia/nemotron-3.5-super-vl-120b-a12b':'Super VL'};chip.textContent=short[m.value]||'Auto';d.querySelector('summary').title=m.selectedOptions[0]?.textContent||'Chat settings';};
+ m.addEventListener('change',update);update();document.addEventListener('pointerdown',e=>{if(d.open&&!d.contains(e.target))d.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){d.open=false;d.querySelector('summary').focus();}});document.getElementById('form').addEventListener('submit',()=>{d.open=false;});
+})();
+</script>
 </body>
 </html>

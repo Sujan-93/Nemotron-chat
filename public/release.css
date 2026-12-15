@@ -1,0 +1,114 @@
+/* Nemotron Desk — minimal chat shell. Document previews retain their own styles. */
+:root{--nd-surface:#1c1c1c;--nd-border:#343434;--nd-yellow:#e5c96d;--nd-font:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+body{background:#101010;font:15px/1.55 var(--nd-font)}
+#stage{background:#101010}
+#side{background:#171717;font-size:13px}
+#column{gap:22px;max-width:740px}
+#column>.bot{font:15px/1.65 var(--nd-font);animation:none}
+#column>.bot h1,#column>.bot h2,#column>.bot h3{font-family:var(--nd-font)}
+#column>.user{font:15px/1.5 var(--nd-font);background:#292929;max-width:85%;padding:9px 13px}
+#column .copy{font:12px/1.4 var(--nd-font);padding:6px 8px 6px 0;color:#a4a4a4}
+#column .note{font:12px/1.5 var(--nd-font)}
+#stage>footer{max-width:760px;padding-inline:12px}
+#form{display:flex;flex-direction:column;gap:4px;padding:8px 10px;background:var(--nd-surface);border-radius:23px;box-shadow:none;position:relative}
+#form #input{background:transparent;border:0;min-height:42px;padding:8px 6px;max-height:140px;line-height:22px;font-size:16px}
+.release-toolbar{display:flex;align-items:center;gap:4px;min-width:0;height:38px}
+#form .release-toolbar>button{margin:0;flex:none;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#bfbfbf;width:34px;height:34px;min-height:0;border-radius:50%}
+#form .release-toolbar>button svg{width:19px;height:19px}
+#form .release-toolbar>button:hover{background:#333;color:#fff}
+#form .release-toolbar #send{background:#f4f4f4;color:#121212;width:36px;height:36px;font-size:23px}
+#form .release-toolbar #send[aria-label=Stop]{font-size:15px}
+#form .release-toolbar #voice-in[aria-pressed=true]{background:#393322;color:var(--nd-yellow);box-shadow:none;outline:1px solid #907d46}
+#form .release-toolbar #web[aria-pressed=true],#form .release-toolbar #think[aria-pressed=true]{background:#383838;color:#fff;font-weight:400}
+#form #voice-status{display:block;max-width:none;font-size:11px;padding-inline:5px;color:#c7b879;min-height:0}
+#form #voice-status:empty{display:none}
+.toolbar-spacer{flex:1;min-width:0}
+#composer-settings{min-width:0;flex:0 1 auto;position:static}
+#composer-settings summary{list-style:none;display:flex;gap:3px;align-items:center;white-space:nowrap;padding:5px 6px;color:#ddd;font:500 12px/1.3 var(--nd-font);cursor:pointer;border-radius:10px;max-width:130px}
+#composer-settings summary::-webkit-details-marker{display:none}
+#composer-settings summary:hover,#composer-settings[open] summary{background:#333}
+#model-chip{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.settings-panel{position:absolute;bottom:calc(100% + 8px);left:0;right:auto;width:min(320px,100%);padding:12px;background:#202020;border:1px solid #424242;border-radius:16px;box-shadow:0 8px 28px #0008;z-index:20;display:grid;gap:9px}
+.settings-title{font-weight:600;font-size:13px;color:#ddd;padding-inline:4px}
+#form .settings-panel .compact-selects{grid-template-columns:1fr;gap:6px;display:grid}
+#form .settings-panel .compact-select{background:#282828;border-radius:12px;min-height:44px}
+#form .settings-panel .compact-switches{display:flex;flex-direction:column;gap:3px;padding:0}
+#form .settings-panel .compact-switch{border:0;padding:4px 8px;min-height:34px}
+#column>.bot.thinking{padding:10px 12px 10px 36px;min-height:40px;border:0;border-radius:12px;background:none;font-size:13px;color:#b9b9b9}
+#column>.bot.thinking::before{width:16px;height:16px;left:9px;margin-top:-8px;border-width:2px}
+#column>.bot.thinking::after{display:none}
+.home #greet{font-size:clamp(1.55rem,5vw,2rem);font-weight:550;font-family:var(--nd-font)}
+.welcome-sub{font-size:14px;color:#a4a4a4}
+.home #quick-actions{gap:6px}
+#quick-actions button{min-height:33px;padding:6px 9px;background:transparent;border-color:#333;font-size:12px}
+@media(max-width:375px){#stage>footer{padding-inline:8px}#form{padding:7px 7px;gap:2px}.release-toolbar{gap:2px}#form .release-toolbar>button{width:32px;height:34px}#form .release-toolbar #send{width:34px;height:34px}#composer-settings summary{padding-inline:3px;max-width:82px;font-size:11px}}
+@media(max-height:450px){.settings-panel{max-height:calc(100dvh - 100px);overflow:auto}.home #scroll{min-height:0}}
+
+/* V7.1 alignment: one content rail, consistent control geometry, and clear mobile hierarchy. */
+:root{--nd-rail:720px;--nd-gutter:16px;--nd-control:36px;--nd-surface:#202020;--nd-border:#373737}
+body,#stage{background:#080808}
+#stage>#scroll{padding-inline:var(--nd-gutter);scrollbar-gutter:auto}
+#column{width:100%;max-width:var(--nd-rail);margin-inline:auto;padding-block:12px 24px}
+#stage>footer{width:100%;max-width:calc(var(--nd-rail) + 2 * var(--nd-gutter));padding-inline:var(--nd-gutter);padding-bottom:calc(10px + env(safe-area-inset-bottom));margin-inline:auto}
+#stage>.compact-header,.home #stage>.compact-header{padding-inline:var(--nd-gutter);gap:12px}
+.compact-header #menu,.compact-header #top-new{width:40px;height:40px;background:#202020}
+.compact-header #menu svg,.compact-header #top-new svg{width:21px;height:21px}
+#chat-menu #title{font-size:15px}
+#form{gap:2px;padding:8px 9px;border-radius:24px}
+#form #input{min-height:38px;padding:7px 5px;line-height:22px;max-height:min(140px,30dvh)}
+#form .release-toolbar{height:40px;gap:3px;padding:0;align-items:center}
+/* Override legacy per-button margins, borders and dimensions equally. */
+#form .release-toolbar>button:is(#plus,#image-tool,#web,#think,#voice-in,#send){display:grid;place-items:center;flex:0 0 var(--nd-control);width:var(--nd-control);height:var(--nd-control);min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#c9c9c9;font-size:21px;font-weight:500;line-height:1;box-shadow:none;outline-offset:1px}
+#form .release-toolbar>button:is(#plus,#image-tool,#web,#think,#voice-in,#send) svg{width:19px;height:19px;display:block}
+#form .release-toolbar>button:is(#plus,#image-tool,#web,#think,#voice-in):hover{background:#333;color:#fff}
+#form .release-toolbar>button:is(#web,#think)[aria-pressed=true]{background:#383838;color:#fff}
+#form .release-toolbar>#voice-in[aria-pressed=true]{background:#3c3523;color:#e5c96d;outline:1px solid #907d46}
+#form .release-toolbar>button#send{background:#f5f5f5;color:#111;font-weight:650;font-size:23px}
+#form .release-toolbar>#send[aria-label=Stop]{font-size:15px}
+#form .release-toolbar>#send:disabled{opacity:.5}
+#form .toolbar-spacer{flex:1 1 0;min-width:0}
+#composer-settings{flex:0 1 auto;min-width:0}
+#composer-settings summary{height:var(--nd-control);max-width:116px;min-width:0;padding-inline:6px;justify-content:center;font-size:12px;gap:3px}
+#composer-settings summary svg{flex:none;width:12px;height:12px}
+#composer-settings summary:focus-visible{outline:2px solid #ddd;outline-offset:-2px}
+#form .settings-panel{right:0;left:auto;width:min(304px,100%);max-height:min(340px,calc(100dvh - 132px));overflow:auto;padding:10px;gap:6px;scrollbar-width:thin}
+#form .settings-panel .compact-select{min-height:44px;padding:7px 10px;border-radius:10px}
+#form .settings-panel .compact-select select{font-size:14px;line-height:18px}
+#form .settings-panel .compact-select .select-label{font-size:11px;line-height:14px}
+#form .settings-panel .compact-switch{padding-inline:10px}
+#form .settings-panel .image-quality-setting{padding-left:10px}
+#form #voice-status{padding-inline:5px}
+.home #scroll{gap:16px;padding-block:12px 12px}
+.home .welcome{max-width:var(--nd-rail)}
+.home #greet{font-size:clamp(1.55rem,5vw,2rem);letter-spacing:-.03em;line-height:1.22}
+.welcome-sub{margin-top:6px;font-size:14px}
+.home #quick-actions{width:100%;max-width:var(--nd-rail);gap:5px}
+#quick-actions button{border:0;background:none;border-radius:12px;padding:8px 10px;min-height:36px;color:#c6c6c6;font-size:13px}
+#quick-actions button:hover{background:#202020;color:#fff}
+#quick-actions svg{width:18px;height:18px}
+#column>.bot.thinking{padding:10px 12px 10px 36px;min-height:40px;background:#161616;border:1px solid #2c2c2c;border-radius:14px}
+#column>.bot.thinking::before{left:10px}
+#column>.bot{max-width:100%;overflow-wrap:anywhere}
+#column>.bot .nd-image-card{max-width:100%;margin:3px 0;border-color:#303030;border-radius:16px;background:#141414}
+#column>.bot .nd-image-label{font-size:12px;font-weight:500;padding:9px 12px;color:#b7b7b7}
+#column>.bot .nd-image-card img{max-height:min(68dvh,650px);object-fit:contain}
+#column>.bot .nd-image-actions{padding:7px 10px;gap:6px}
+#column>.bot .nd-image-actions button{font-size:12px;padding:7px 12px;min-height:34px}
+@media(max-width:800px){.drawer #side{z-index:32}.drawer #shade{z-index:31}}
+@media(max-width:600px){
+  :root{--nd-gutter:12px}
+  #stage>#scroll{scrollbar-gutter:auto}
+  .home #scroll{justify-content:flex-end;gap:8px}
+  .home .welcome{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:80px}
+  .home #quick-actions{align-items:stretch;flex-direction:column;gap:2px;padding:0 6px 2px}
+  #quick-actions button{justify-content:flex-start;text-align:left;min-height:38px;padding:8px 10px;gap:12px;font-size:14px}
+}
+@media(max-width:375px){:root{--nd-gutter:9px;--nd-control:32px}#form{padding:7px}#form .release-toolbar{gap:2px;height:36px}#composer-settings summary{max-width:69px;padding-inline:3px;font-size:11px}#composer-settings summary svg{width:10px;height:10px}}
+@media(max-height:530px){.home .welcome{min-height:45px}.home #greet{font-size:1.3rem}.home #quick-actions button{min-height:30px;padding:5px 10px}}
+@media(max-height:400px){.home .welcome{display:none}.home #scroll{padding-block:4px}.home #quick-actions{gap:0}.home #quick-actions button{min-height:28px}}
+body.nd-keyboard.home .welcome{min-height:0}
+body.nd-keyboard.home #scroll{gap:4px}
+body.nd-keyboard.home #quick-actions button{min-height:32px}
+
+#form .release-toolbar>button#send svg{width:21px;height:21px}
+#form .release-toolbar>button#send:focus-visible{outline-offset:2px}

@@ -9,7 +9,7 @@ import '../public/deck.js';
 import {deckVisuals} from './visuals.js';
 import {ownerOf,readJSON,fail} from '../lib/workspace.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex');
-function pool(){return globalThis.__artifactPool ||= new pg.Pool({connectionString:process.env.DATABASE_URL||process.env.POSTGRES_URL,max:1,idleTimeoutMillis:10000});}
+function pool(){return globalThis.__artifactPool ||= new pg.Pool({connectionString:process.env.DATABASE_URL||process.env.POSTGRES_URL,max:1,idleTimeoutMillis:10000,connectionTimeoutMillis:5000,query_timeout:12000});}
 async function ready(){await pool().query(`CREATE TABLE IF NOT EXISTS generated_decks (owner text NOT NULL, digest text NOT NULL, data bytea NOT NULL, created_at timestamptz DEFAULT now(), PRIMARY KEY(owner,digest))`);}
 const digest=(name,body)=>hash('deck-v3\0'+name+'\0'+body.trim());
 export async function storeDecks(key,answer){
@@ -21,7 +21,7 @@ export async function storeDecks(key,answer){
   const body=m[2].trim(); await ready();
   const existing=await pool().query('SELECT 1 FROM generated_decks WHERE owner=$1 AND digest=$2',[hash(key),digest(name,body)]); if(existing.rowCount)continue;
   const visuals=await deckVisuals(body);
-  const deck=globalThis.NemotronDeck(PptxGenJS,body,name,visuals); if(deck.nemotronWarnings?.length)console.warn('PPTX layout preflight:',deck.nemotronWarnings);const data=await deck.write({outputType:'nodebuffer'});
+  const deck=globalThis.NemotronDeck(pptxgen,body,name,visuals); if(deck.nemotronWarnings?.length)console.warn('PPTX layout preflight:',deck.nemotronWarnings);const data=await deck.write({outputType:'nodebuffer'});
   await pool().query('INSERT INTO generated_decks(owner,digest,data) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[hash(key),digest(name,body),Buffer.from(data)]);
  }
 }

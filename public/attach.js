@@ -51,6 +51,8 @@ const Attach = (() => {
 
   async function read(file) {
     const name = file.name;
+    if (/^(?:\.env(?:\..*)?|id_rsa|id_ed25519)$/i.test(name)||/\.(?:pem|key|p12|pfx)$/i.test(name))throw new Error('Credential files cannot be attached. Remove secrets before uploading.');
+    if (file.size > 20e6) throw new Error(`${name} is over the 20 MB upload limit.`);
     if (file.type.startsWith('image/')) {
       if (items.filter(i => i.image).length >= 4) throw new Error('You can add up to 4 photos at a time.');
       return { name, image: await photo(file) };
@@ -66,7 +68,7 @@ const Attach = (() => {
       await script(CDN + 'jszip@3.10.1/dist/jszip.min.js');
       const zip = await JSZip.loadAsync(file);
       // leave out secrets, installed packages and generated files
-      const skip = /(^|\/)(node_modules|\.git|\.netlify|__MACOSX)\/|(^|\/)(\.env[^\/]*|package-lock\.json)$|\.(pem|key)$/i;
+      const skip = /(^|\/)(node_modules|\.git|\.netlify|\.vercel|__MACOSX)\/|(^|\/)(\.env[^\/]*|id_rsa|id_ed25519|package-lock\.json)$|\.(pem|key|p12|pfx)$/i;
       text = '';
       for (const entry of Object.values(zip.files).slice(0,500)) {
         if (text.length > MAX_TEXT) break;

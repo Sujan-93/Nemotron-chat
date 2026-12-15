@@ -1,12 +1,11 @@
 // Saves and loads chats in Postgres (Neon, via DATABASE_URL)
-import { createHash } from 'node:crypto';
 import pg from 'pg';
 import {ownerOf,readJSON,limit,fail} from '../lib/workspace.mjs';
 
 // One small connection pool, reused between requests
 const pool = globalThis.__chatPool ||= new pg.Pool({
   connectionString: process.env.DATABASE_URL || process.env.POSTGRES_URL,
-  max: 1, idleTimeoutMillis: 10000,
+  max: 1, idleTimeoutMillis: 10000, connectionTimeoutMillis:5000, query_timeout:12000,
 });
 
 // Creates the tables the first time (safe to run again)
@@ -19,9 +18,10 @@ const ready = () => globalThis.__chatSchema ||= pool.query(`
   CREATE TABLE IF NOT EXISTS messages (
     owner TEXT NOT NULL, chat_id BIGINT NOT NULL, position INT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('user', 'assistant')), content TEXT NOT NULL,
-    names JSONB NOT NULL DEFAULT '[]', files JSONB NOT NULL DEFAULT '[]', notes TEXT,
+    names JSONB NOT NULL DEFAULT '[]', files JSONB NOT NULL DEFAULT '[]', notes TEXT, model TEXT,
     PRIMARY KEY (owner, chat_id, position),
     FOREIGN KEY (owner, chat_id) REFERENCES chats (owner, id) ON DELETE CASCADE);
+  ALTER TABLE messages ADD COLUMN IF NOT EXISTS model TEXT;
 `).catch(err => { globalThis.__chatSchema = null; throw err; });
 
 const reply = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -44,7 +44,7 @@ const handler = async (request) => {
 
     if (request.method === 'GET') {
       const { rows } = await pool.query(
-        'SELECT role, content, names, files, notes FROM messages WHERE owner = $1 AND chat_id = $2 ORDER BY position', [owner, id]);
+        'SELECT role, content, names, files, notes, model FROM messages WHERE owner = $1 AND chat_id = $2 ORDER BY position', [owner, id]);
       return reply(rows.map(r => ({ ...r, notes: r.notes ?? undefined })));
     }
     if (request.method === 'DELETE') {
@@ -58,21 +58,19 @@ const handler = async (request) => {
     }
     if (request.method !== 'PUT') return reply({ error: 'Method Not Allowed' }, 405);
 
-    const { title, messages } = await readJSON(request,3500000);
+    const { title, messages, pinned } = await readJSON(request,3500000);
     if (typeof title !== 'string' || !Array.isArray(messages) || messages.length>500 || messages.some(m=>!m||!['user','assistant'].includes(m.role)||typeof m.content!=='string')) return reply({ error: 'Bad chat' }, 400);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       await client.query(
-        `INSERT INTO chats (owner, id, title) VALUES ($1, $2, $3)
-         ON CONFLICT (owner, id) DO UPDATE SET title = $3, updated_at = now()`, [owner, id, title.slice(0, 100)]);
+        `INSERT INTO chats (owner, id, title, pinned) VALUES ($1, $2, $3, COALESCE($4::boolean,false))
+         ON CONFLICT (owner, id) DO UPDATE SET title = $3, pinned=COALESCE($4::boolean,chats.pinned), updated_at = now()`, [owner, id, title.slice(0,100),typeof pinned==='boolean'?pinned:null]);
       await client.query('DELETE FROM messages WHERE owner = $1 AND chat_id = $2', [owner, id]);
-      for (const [i, m] of messages.entries()) {
-        await client.query(
-          `INSERT INTO messages (owner, chat_id, position, role, content, names, files, notes)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-          [owner, id, i, m.role, String(m.content), JSON.stringify(m.names || []), JSON.stringify(m.files || []), m.notes || null]);
-      }
+      const rows=messages.map((m,i)=>({position:i,role:m.role,content:m.content,names:Array.isArray(m.names)?m.names:[],files:Array.isArray(m.files)?m.files:[],notes:typeof m.notes==='string'?m.notes:null,model:m.role==='assistant'&&typeof m.model==='string'?m.model.slice(0,100):null}));
+      await client.query(`INSERT INTO messages(owner,chat_id,position,role,content,names,files,notes,model)
+        SELECT $1,$2,x.position,x.role,x.content,x.names,x.files,x.notes,x.model
+        FROM jsonb_to_recordset($3::jsonb) AS x(position int, role text, content text, names jsonb, files jsonb, notes text, model text)`,[owner,id,JSON.stringify(rows)]);
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK');

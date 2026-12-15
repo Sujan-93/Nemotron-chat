@@ -45,8 +45,7 @@ function upload(chat) {
   later(async () => {
     if (!owner || !chats.includes(chat) || !chat.messages || chat.temporary) return;
     const rev = chat.rev;
-    await api('PUT', chat.id, { title: chat.title, messages: chat.messages });
-    await api('PATCH', chat.id, { pinned: !!chat.pinned });
+    await api('PUT', chat.id, { title: chat.title, messages: chat.messages, pinned:!!chat.pinned });
     chat.pinDirty = false;
     chat.synced = true;
     if (chat.rev === rev) chat.dirty = false;
@@ -124,7 +123,7 @@ function copyButton(label, text) {
 function render(el, md, done) {
   const stick = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
   const { shown, docs } = Docs.extract(md);
-  el.innerHTML = DOMPurify.sanitize(marked.parse(shown, { breaks: true, gfm: true }));
+  if(globalThis.marked&&globalThis.DOMPurify)el.innerHTML=DOMPurify.sanitize(marked.parse(shown,{breaks:true,gfm:true}));else el.replaceChildren(...shown.split(/\n\s*\n/).map(t=>make('p','',t)));
   el.querySelectorAll('pre').forEach(pre => {
     const box = make('div', 'code');
     pre.replaceWith(box);
@@ -213,7 +212,7 @@ function show(chat) {
   for (const m of chat?.messages || []) {
     const el = m.role === 'user' ? bubble(m) : make('div', 'bot', m.content);
     column.append(el);
-    if (m.role === 'assistant') render(el, m.content, true);
+    if (m.role === 'assistant') {if(m.model)el.dataset.model=m.model.split('/').pop();render(el,m.content,true);}
   }
   if (running && running.chat === chat) column.append(running.bot);
   scroller.scrollTop = scroller.scrollHeight;
@@ -240,8 +239,8 @@ function resize() {
   input.style.height = Math.min(input.scrollHeight, 180) + 'px';
 }
 function busy(on) {
-  $('send').textContent = on ? '■' : '↑';
-  $('send').setAttribute('aria-label', on ? 'Stop' : 'Send');
+  $('send').innerHTML = on ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';
+  $('send').setAttribute('aria-label', on ? 'Stop' : 'Send');$('send').title=on?'Stop live view (saved chats may finish on the server)':'Send';
 }
 
 // File text and photo descriptions travel with their message.
@@ -268,6 +267,8 @@ async function ask(text, items = []) {
   const chat = current || { id: Date.now(), title: (text || items[0].name).slice(0, 48), messages: [],temporary:$('private-chat').checked };
   const assignment=!current&&!chat.temporary?Workspace.assign(chat.id).catch(e=>console.warn(e.message)):Promise.resolve();
   if (!current) { column.replaceChildren(); chats.unshift(chat); current = chat; body.classList.remove('home'); }
+  const settings={...Workspace.options(chat),imageQuality:['fast','studio'].includes($('image-quality')?.value)?$('image-quality').value:'high',think:$('think').getAttribute('aria-pressed')==='true',web:$('web').getAttribute('aria-pressed')==='true'};
+  const imageOnly=typeof window.NemotronIsImagePrompt==='function'&&window.NemotronIsImagePrompt(text,items.some(i=>i.image));
   const question = { role: 'user', content: text,
     names: items.map(i => i.name),
     files: items.filter(i => i.text).map(({ name, text }) => ({ name, text })),
@@ -280,7 +281,7 @@ async function ask(text, items = []) {
   const request = controller = new AbortController();
   running = { chat, bot };
   busy(true);
-  let answer = '', problem = '', frame = 0;
+  let answer = '', problem = '', warning = '', frame = 0;
   const reply = { role: 'assistant', content: '' };
   const keep = () => {
     if (!answer || !chats.includes(chat)) return;
@@ -297,7 +298,7 @@ async function ask(text, items = []) {
     const res = await fetch('/api/chat', {
       method: 'POST', signal: request.signal,
       headers: Workspace.headers(owner),
-      body: JSON.stringify({ ...Workspace.options(chat), older:chat.messages.length>19?chat.messages.slice(-39,-19).map(m=>m.role+': '+m.content.slice(0,900)).join('\n'):'', save: chat.temporary?undefined:{ id: chat.id, position: chat.messages.indexOf(question), question: question.content }, think: $('think').getAttribute('aria-pressed') === 'true', web: $('web').getAttribute('aria-pressed') === 'true', now: new Date().toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'long' }), messages: payload(chat.messages.slice(-19)) })
+      body: JSON.stringify({ ...settings, older:!imageOnly&&chat.messages.length>19?chat.messages.slice(-39,-19).map(m=>m.role+': '+m.content.slice(0,900)).join('\n'):'', save: chat.temporary?undefined:{ id: chat.id, position: chat.messages.indexOf(question), question: question.content }, messages: payload(imageOnly?[question]:chat.messages.slice(-19)) })
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
     started = true;
@@ -315,15 +316,16 @@ async function ask(text, items = []) {
         if (!part.startsWith('data: ') || data === '[DONE]') continue;
         const v = JSON.parse(data);
         if (typeof v !== 'string') {
-          if (v.model) bot.dataset.model = v.model.split('/').pop();
+          if (v.model) {reply.model=v.model;bot.dataset.model=v.model.split('/').pop();}
           if(v.metricId)bot.dataset.metric=v.metricId;
           if (v.notes) { question.notes = v.notes; cache(); }
           if (v.status && bot.classList.contains('thinking')) bot.textContent = v.status;
           if (v.error) problem = v.error;
+          if(v.warning)warning=v.warning;
           continue;
         }
         answer += v;
-        frame ||= requestAnimationFrame(() => { frame = 0; bot.classList.remove('thinking'); render(bot, answer); });
+        frame ||= setTimeout(() => { frame = 0; bot.classList.remove('thinking'); render(bot, answer); }, answer.length<300?16:65);
       }
     }
     if (!answer) problem ||= 'No answer came back. Send your message again.';
@@ -331,7 +333,7 @@ async function ask(text, items = []) {
     stopped = err.name === 'AbortError';
     problem = err.name === 'AbortError' ? 'Stopped.' : `Couldn’t get an answer: ${err.message}`;
   }
-  cancelAnimationFrame(frame);
+  clearTimeout(frame);
   removeEventListener('pagehide', leave);
   if (controller === request) { controller = null; running = null; busy(false); }
   bot.classList.remove('thinking');
@@ -357,6 +359,7 @@ async function ask(text, items = []) {
   }
   if (answer) render(bot, answer, true); else bot.textContent = '';
   if (problem) note(bot, problem);
+  if(warning){const w=make('p','note',warning);bot.append(w);}
 }
 
 $('form').onsubmit = e => {

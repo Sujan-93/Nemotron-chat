@@ -15,6 +15,7 @@ CREATE TABLE messages (
   names    JSONB NOT NULL DEFAULT '[]',
   files    JSONB NOT NULL DEFAULT '[]',
   notes    TEXT,
+  model    TEXT,
   PRIMARY KEY (owner, chat_id, position),
   FOREIGN KEY (owner, chat_id) REFERENCES chats (owner, id) ON DELETE CASCADE
 );

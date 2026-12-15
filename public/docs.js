@@ -17,7 +17,7 @@ const Docs = (() => {
   });
   const dec = s => s.replace(/&(amp|lt|gt|quot|#39);/g, (m, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
   const plain = toks => (toks || []).map(t => t.tokens ? plain(t.tokens) : dec(t.text ?? t.raw ?? '')).join('');
-  const lex = md => marked.lexer(md);
+  const lex = md => {if(!globalThis.marked)throw Error('Markdown renderer unavailable. Check your connection and reload; Markdown download remains available.');return marked.lexer(md);};
 
   // Inline Markdown -> flat styled runs
   function runs(tokens, st = {}) {
@@ -231,13 +231,13 @@ const Docs = (() => {
 <style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${cfg.bodySize+3}px/1.7 ${cfg.bodyFont},sans-serif;color:#${cfg.text};background:#${cfg.background}}h1,h2,h3{font-family:${cfg.headingFont},sans-serif;line-height:1.3;color:#${cfg.primary}}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}th{background:#f0f0f0}
 pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-family:Consolas,monospace;font-size:.9em}blockquote{border-left:3px solid #111;margin-left:0;padding-left:14px;color:#444}</style></head>
-<body>${DOMPurify.sanitize(marked.parse(md, { gfm: true }))}</body></html>`;};
+<body>${safe(md)}</body></html>`;};
 
 
   // ---------- Previews ----------
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text || '' });
   const colName = i => { let n = '', k = i + 1; while (k) { n = String.fromCharCode(65 + (k - 1) % 26) + n; k = Math.floor((k - 1) / 26); } return n; };
-  const safe = md => DOMPurify.sanitize(marked.parse(md, { gfm: true }));
+  const safe = md => {if(globalThis.marked&&globalThis.DOMPurify)return DOMPurify.sanitize(marked.parse(md,{gfm:true}));const pre=document.createElement('pre');pre.textContent=md;return pre.outerHTML;};
 
   function gridOf(rows) {
     const wrap = el('div', 'gridWrap'), t = el('table', 'grid'), head = el('tr');

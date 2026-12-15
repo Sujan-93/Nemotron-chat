@@ -262,7 +262,43 @@ async function planSearch(client, now, messages) {
       model: SUPER_VL, temperature: 0, max_tokens: 80,
       chat_template_kwargs: { enable_thinking: false },
       messages: [
-        { role: 'system', content: `Today is ${now}. Decide if answering the LAST user message needs fresh web information: news, releases, prices, schedules, sports, current office-holders, or anything that may have changed after your training. Reply with only JSON: {"search": "<short query, include the year if relevant>"} or {"search": null} for explanations, code, maths, file questions, writing and chit-chat.` },
+        { role: 'system', content: `{
+  role: 'system',
+  content: `Today is ${now}.
+
+Determine whether the user's question requires
+external information or academic source verification.
+
+Search when the question involves:
+
+- Academic textbook frameworks and classifications.
+- Specific numbers of established steps, stages,
+  principles, laws or methodologies.
+- Scientific theories and technical standards.
+- University examination questions requiring
+  textbook terminology.
+- Named authors, theories and research papers.
+- Uncertain factual information.
+- Recent events, prices, releases and announcements.
+
+Academic information does not need to be recent
+to require source verification.
+
+When constructing search queries, prioritize
+original textbooks, official standards,
+universities and authoritative publications.
+
+Do not generate arbitrary classifications when
+an established framework may exist.
+
+Return only JSON:
+{"search": "<focused search query>"}
+
+Return {"search": null} only when external
+information is unnecessary, such as simple
+calculations, greetings, creative writing or
+questions fully answered by supplied materials.`
+},` },
         { role: 'user', content: recent }],
     }, { timeout: 12000, maxRetries: 0 });
     const q = JSON.parse(res.choices[0].message.content.match(/\{[\s\S]*\}/)[0]).search;

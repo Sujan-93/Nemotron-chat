@@ -112,3 +112,48 @@ body.nd-keyboard.home #quick-actions button{min-height:32px}
 
 #form .release-toolbar>button#send svg{width:21px;height:21px}
 #form .release-toolbar>button#send:focus-visible{outline-offset:2px}
+
+/* V7.2: one quiet response toolbar, clean reading rhythm and responsive content. */
+:root{--nd-muted:#aaa;--nd-action:32px}
+#column>.bot{color:#e9e9e9;font-size:15px;line-height:1.72;min-width:0}
+#column>.bot>p,#column>.bot>ul,#column>.bot>ol{margin-block:0 .75em}
+#column>.bot>h1,#column>.bot>h2,#column>.bot>h3{margin-block:1.35em .45em;line-height:1.32;letter-spacing:-.015em}
+#column>.bot>:first-child{margin-top:0}
+#column>.bot>.table{border:1px solid #303030;border-radius:12px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;margin-block:12px}
+#column>.bot>.table table{min-width:100%;font-size:.9em;line-height:1.5}
+#column>.bot>.table :is(th,td){padding:10px 12px;vertical-align:top}
+#column>.bot>.table th{background:#1c1c1c;color:#f0f0f0;font-weight:600}
+#column>.bot>.table tr:last-child td{border-bottom:0}
+#column>.bot>.code{max-width:100%;min-width:0;background:#141414;overflow:hidden}
+#column>.bot>.code pre{max-width:100%;padding:12px;white-space:pre;overflow-x:auto}
+.nd-code-actions{display:flex;justify-content:flex-end;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid #303030;background:#1c1c1c}
+.nd-response-actions{display:flex;align-items:center;gap:3px;flex-wrap:wrap;margin-top:10px!important;color:var(--nd-muted);min-width:0}
+.nd-action{display:inline-grid;place-items:center;flex:0 0 var(--nd-action);width:var(--nd-action);height:var(--nd-action);padding:0!important;border:0!important;border-radius:8px!important;background:transparent!important;color:#aaa;line-height:1;position:relative;box-shadow:none}
+.nd-action svg{display:block;width:17px;height:17px;pointer-events:none;flex:none}
+.nd-action:hover,.nd-action:focus-visible{background:#2a2a2a!important;color:#fff}
+.nd-action[aria-pressed=true]{color:var(--nd-yellow);background:#302c20!important}
+.nd-action:disabled{opacity:.35;cursor:default}
+.nd-action[hidden]{display:none!important}
+.nd-model-meta{margin-left:5px;flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere;font:11px/1.4 var(--nd-font);color:#929292}
+#column>.user{position:relative;padding:10px 13px 6px;max-width:min(86%,560px);border-radius:19px 19px 5px 19px;line-height:1.55;animation:none}
+#column>.user .edit-prompt{display:grid;width:30px;height:28px;margin:3px -4px 0 auto;color:#a7a7a7}
+#column>.bot .nd-image-actions{align-items:center;justify-content:flex-start;padding:6px 9px;gap:5px}
+#column>.bot .nd-image-actions .nd-action{width:34px;height:34px;min-height:0;padding:0!important;border:0!important}
+#column>.bot .nd-image-card img[hidden]{display:none}
+#side .row .nd-action{flex:0 0 30px;width:30px;height:32px;align-self:center}
+#side .row .nd-action.active{color:var(--nd-yellow)}
+#action-status{position:absolute;bottom:calc(100% + 12px);left:50%;translate:-50% 0;z-index:12;max-width:calc(100% - 32px);width:max-content;padding:8px 13px;border:1px solid #3a3a3a;border-radius:999px;background:#252525;color:#f3f3f3;font:12px/1.4 var(--nd-font);box-shadow:0 4px 16px #0006;pointer-events:none}
+#action-status[hidden]{display:none}
+#column>.bot .note{color:#b4b4b4;font-size:12px;line-height:1.5}
+#column>.bot a{color:#b9cfeb;text-decoration-thickness:1px;text-underline-offset:3px}
+#column>.bot.thinking{line-height:1.45}
+@media(pointer:coarse){:root{--nd-action:36px}.nd-action svg{width:18px;height:18px}#column>.user .edit-prompt{height:32px;width:34px}}
+@media(max-width:375px){#column>.bot{font-size:14px}#column>.bot>.table :is(th,td){padding:8px}#column>.user{max-width:90%}}
+#column>.bot .docHead{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 12px}
+#column>.bot .docInfo{flex:1 1 140px;min-width:0;max-width:100%}
+#column>.bot .docInfo strong{font-size:13px;line-height:1.4}
+#column>.bot .docInfo span{font-size:11px}
+.nd-doc-actions{display:flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:auto;max-width:100%}
+#column>.bot .nd-doc-actions .nd-action{width:32px;height:32px;flex-basis:32px;border:0!important;padding:0!important}
+#column>.bot .docPreview[hidden]{display:none!important}
+#column>.bot .docCard{max-width:100%;min-width:0}

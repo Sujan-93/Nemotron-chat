@@ -1,49 +1,39 @@
-# Nemotron Desk V7.1 — alignment and image-quality release
+# Nemotron Desk V7.2 — polished adaptive release
 
-This is a clean source overlay of the uploaded project, not a new database or a new Git repository. It preserves the existing service configuration. No new npm packages are required. The API IDs in the project are unchanged; live availability of the configured models is not established by local tests.
+A full source overlay of V7.1 plus the V7.1.1 image error-handling fix. The existing model IDs, credentials, database schema and package dependencies are unchanged. No environment variables are included. This release is locally validated, not a guarantee of live accuracy, provider availability, image quality or perfect instruction adherence.
 
 ## Install on Windows
 
-1. Back up or commit your current working changes. If the working tree is clean, synchronise with `git pull --ff-only origin main`. Do not force push.
-2. Extract the ZIP directly into `C:\Users\sujan\OneDrive\Desktop\nemotron-vercel` (the directory with package.json), replacing files. The ZIP contains no .env, .git, .vercel or node_modules. Do not delete your existing local .env or change database URLs as part of extraction.
-3. If dependencies are missing, run `npm ci`. Optional independent verification: `npm test` (local tests, no live calls). `npm run dev` invokes Vercel CLI; it may require installation, login and a linked project.
-4. Review `git status` and `git diff --stat`. Stage only the project paths listed below; avoid `git add .` if old upgrade directories are present.
+Extract the archive into your existing `C:\Users\sujan\OneDrive\Desktop\nemotron-vercel` directory (the folder containing package.json). Replace existing files; keep your local `.env`, Git repository and dependencies. If your local branch is behind GitHub, first back up local changes and synchronise cleanly using `git pull --ff-only origin main` before extracting. Never force push.
+
+Run each line separately in PowerShell:
 
 ```powershell
-git add api lib public db sandbox tests package.json package-lock.json vercel.json RELEASE.md VALIDATION.log
-git commit -m "Release V7.1 refined layout and image quality"
+git status
+git add api lib public db sandbox tests package.json package-lock.json vercel.json RELEASE.md UPGRADE.md VALIDATION.log
+git commit -m "Release V7.2 polished interface and adaptive reliability"
 git push origin main
 ```
 
-5. In Vercel, check that the deployment is Ready. Use Auto for everyday questions, manual selection for a locked final model, and Maximum intelligence for deliberate multi-model work. If the deployment is private, retain its existing access secret. Do not copy credentials into tracked files.
+No new npm packages are required. If dependencies are missing, use `npm ci`. To reproduce local Node and regression checks, run `npm test`. The optional offline Chromium fixture is `python tests/browser-offline.py` (requires Playwright, Pillow and Chromium; set CHROMIUM_PATH if necessary). Check Vercel's deployment status. Use Auto for everyday chat, a named model for strict final-model selection, and Maximum intelligence for deliberate collaboration. Web enabled permits search, not mandatory search on every request.
 
-## Configuration and migration
+## What's new
 
-Existing environment variables remain in use: NVIDIA_API_KEY, GEMINI_API_KEY (or GOOGLE_API_KEY), TAVILY_API_KEY, DATABASE_URL (or POSTGRES_URL), CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN. Optional existing Python sandbox, access gate, cron and embeddings settings remain supported. APP_ALLOWED_ORIGIN may be set to one trusted origin for a separate frontend; the normal same-origin deployment does not need it. The chat schema automatically adds a nullable messages.model column when the chat storage endpoint initializes. This migration has not been executed against your real database. Back up production data before deployments.
+- A compact two-row composer, consistent content rail, icon-only copy/read/edit/rate/pin/delete/image and document actions. Every icon has an accessible name and tooltip. Copy shows a checkmark, and read-aloud can be stopped from its icon. Starting the microphone stops read-aloud. Model identity remains visible.
+- Mobile and desktop layout tests include 320–1440px viewports, short keyboard-like height, longest model label, growing input and toolbar bounds. Image cards follow new output when the reader is already at the bottom; the user can scroll up without being forcibly returned.
+- SSE parsing supports arbitrary UTF-8 byte chunks, CRLF, LF, bare CR, comments and multiline data. Events are size bounded. Large image markers aren't repeatedly parsed as Markdown. Rendering is throttled and detached chat messages are not repeatedly repainted. An incomplete stream does not masquerade as a completed reply; initial request failures restore the draft.
+- Temporary chats no longer wait on unrelated chat-storage tasks. Stale shorter sync responses no longer overwrite a longer local conversation. Actual model metadata participates in refresh comparison.
+- Direct rewrite, translation and proofread requests skip automatic web/academic overhead unless research is explicitly requested. Manual model lock and Auto fallback are retained. The first-token clock starts after vision preparation; an idle-response guard continues to protect against stalled streams. Provider early-stop conditions are labelled incomplete. A model that has timed out during the same request is deprioritized for automatic routing.
+- Existing academic evidence-first pipeline, primary-source hints, mathematical checks and format repair are retained. Explicit single-task contracts now include list-item counts, sentence counts and Markdown table body-row/comparison-parameter counts in addition to previous word/paragraph/exclusion checks. These are bounded heuristics, not general guarantees of semantic compliance.
+- Image Studio retains FLUX High (Klein 9B), Fast (Klein 4B) and Studio (Dev) quality levels, original prompt and reference-editing flow. V7.1.1 structured provider errors and bounded compatible-size recovery are retained. Explicit sizes are never silently reduced. Scene clock times are distinguished from aspect ratios where the wording indicates time; seed bounds are validated. Image downloads preserve original bytes.
+- File reader, quality checker and exporter share one in-flight CDN library load, with a retry path after failures. Document Preview/Download/Quality Check share a per-card export build, and PDF preview releases its PDF document. Existing Markdown/PDF/Word/Excel/PPTX support remains. Native Office fidelity is not guaranteed.
 
-## Changes
+## Validation executed
 
-- Compact two-row composer; model/mode/memory/temporary settings grouped in one menu; existing microphone, image controls, research statuses and workspace preserved.
-- Routine request routing avoids a classifier and unnecessary web search. Manual final model lock is retained; Auto can switch configured providers. Ordinary responses stream immediately. Explicit research and deep collaboration remain bounded, more expensive paths.
-- Exact-format contract repair, academic evidence checks and supported deterministic calculations retained; structured instruction warnings are separate from answer text. Format checks do not prove all natural-language constraints are met.
-- Real model labels saved with messages; fewer redundant storage operations; bounded database timeouts; safe offline text fallback. PPTX constructor reference repaired. Jobs and comparison endpoints use configured Gemini/NVIDIA adapters as well.
-- Release tests cover actual JavaScript logic, mocked requests, a real local PPTX export with mocked storage, and offline browser interactions. See VALIDATION.log for output.
+See `VALIDATION.log` for raw output from the final source snapshot. 21 Node tests passed, 75 `OK` regression-check lines passed, 20 offline Chromium `PASS` lines passed (7 viewport sizes), and 34 JavaScript/inline-script syntax checks passed. These counts include overlapping coverage; they are not 150 independent live benchmarks. Real local exports checked include a three-slide PPTX package, Markdown download and byte-exact synthetic PNG download. Provider, storage, speech, clipboard and CDN load events in the relevant tests were simulated. The previous release's test fixtures are preserved, with new regression tests for routing, streaming, image parameters and strict formats.
 
-## Test scope
+## Remaining limitations
 
-`npm test` runs Node tests and the release regression harness. `tests/browser-offline.py` is an optional separate fixture requiring Python Playwright and Pillow and a Chromium installation; set CHROMIUM_PATH if needed. It renders the actual frontend with simulated API/storage/microphone and no CDN scripts. It does not measure live provider latency or production quality. PDF/DOCX/XLSX browser exporters still depend on their existing CDN libraries, and are not end-to-end tested in this environment. Real PostgreSQL operations, Vercel deployment, provider quotas/availability, live image synthesis, Safari speech recognition, deployed sandbox, background job leasing and security penetration testing remain unverified. No guarantee of perfect accuracy or instruction compliance is made.
+No live NVIDIA, Gemini, Tavily, Cloudflare, production PostgreSQL or Vercel calls were made. Provider model IDs and options are inherited from the existing project; live access and quota must be confirmed on the deployment. Real Safari microphone/speech, CDN loading, full PDF/DOCX/XLSX exports, production load, accessibility on real devices, job leasing, sandbox and security penetration testing were not independently certified. Actual image synthesis was not measured, and exact subject identity, visual composition or lettering cannot be guaranteed. There is no native 4K generation. Existing reference-image limits, image quota, and 270-second chat request deadline remain. Studio may cost more credits. There is no silent fallback to a different image-quality model.
 
-## Security note
-
-The original uploaded archive contained a .env file and Git history. Neither is included in this release. Treat credentials in that archive as potentially exposed: rotate applicable provider keys/passwords, update the corresponding Vercel and local settings, and revoke old credentials. Ensure secrets are ignored and are not already tracked. Do not upload .env or .git in future project archives.
-
-## V7.1 additions
-
-- Chat content and composer share one horizontal rail. Toolbar controls have consistent dimensions, a visible send button, and responsive alignment. Mobile quick actions sit above the compact composer; all settings remain in the existing menu.
-- Image quality in Chat settings: High (default, FLUX.2 Klein 9B), Fast (Klein 4B) and Studio (FLUX.2 Dev, 25 steps). Existing Cloudflare credentials are used; Studio and larger images consume significantly more quota and can incur charges depending on the account plan. No hidden quality downgrade or automatic paid retry.
-- High/Studio default longest side 1536 pixels, Fast 1024. Explicit WxH dimensions in the documented 256–1920 range and requested aspect ratios are passed through or rounded to supported 16-pixel increments for inferred sizes. Native 4K is not supported. The image card displays actual decoded dimensions. Explicit unsupported dimensions are rejected before a provider call.
-- Image edits retain original user prompt, send up to four reference images, and request preservation of unspecified details. Reference images must remain smaller than 512×512 because of provider requirements; exact identity, text spelling, visual adherence and quality cannot be guaranteed. Downloads preserve returned bytes rather than recompressing the output.
-- Image requests send only the latest image prompt and attachments, avoiding repeated transmission of old images and avoiding language model/web calls. Output size is bounded to 4 MB; provider size differences are reported. Model name is saved with persistent image responses. The real database migration and image-generation service have not been tested live.
-- Validation: Node suite, release regression harness and offline Chromium checks at seven viewport sizes, including a short keyboard-like viewport. Visual previews are browser renders; image results in tests are synthetic fixtures, not generated by FLUX.
-
-Provider references: https://developers.cloudflare.com/changelog/post/2026-01-28-flux-2-klein-9b-workers-ai/ ; https://developers.cloudflare.com/changelog/post/2025-11-25-flux-2-dev-workers-ai/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ .
+The original project archive contained `.env` and Git history. Neither is included. Rotate any credentials exposed in that archive and keep them out of source control. Retain your deployment access secret and database backup. Existing optional settings remain supported, including GEMINI_API_KEY or GOOGLE_API_KEY, NVIDIA_API_KEY, TAVILY_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, DATABASE_URL or POSTGRES_URL and APP_ALLOWED_ORIGIN.

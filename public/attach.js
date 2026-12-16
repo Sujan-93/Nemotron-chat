@@ -4,13 +4,7 @@ const Attach = (() => {
   const MAX_TEXT = 200000;
   let items = [], loading = 0;
 
-  const script = src => new Promise((ok, fail) => {
-    if (document.querySelector(`script[src="${src}"]`)) return ok();
-    const s = document.createElement('script');
-    s.src = src; s.onload = ok;
-    s.onerror = () => { s.remove(); fail(new Error('Couldn’t load the file reader. Check your connection.')); };
-    document.head.append(s);
-  });
+  const script = src => NemotronAssets.load(src);
 
   // Shrink photos so the request stays small; also converts to JPEG
   async function photo(file) {

@@ -1,7 +1,7 @@
 // Actual PDF rendering/inspection; actual PPTX package geometry inspection. No content leaves browser.
 (function(){
- const CDN='https://cdn.jsdelivr.net/npm/';const pending=new Map();
- function load(src){if(!pending.has(src))pending.set(src,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>{pending.delete(src);s.remove();reject(Error('Unable to load quality checker'));};document.head.append(s);}));return pending.get(src);}
+ const CDN='https://cdn.jsdelivr.net/npm/';
+ const load=src=>NemotronAssets.load(src);
  async function pdfLib(){if(!globalThis.pdfjsLib)await load(CDN+'pdfjs-dist@3.11.174/build/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';return pdfjsLib;}
  async function openPdf(blob){const lib=await pdfLib();return lib.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false}).promise;}
  const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));

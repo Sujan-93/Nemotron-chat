@@ -38,7 +38,7 @@ const MODELS=[...new Set([...NVIDIA_MODELS,HYDROGEN])];
 function answeringModels(selection,primary,hasImages,client){
   if(selection!=='auto')return configured(selection)?[selection]:[];
   const listed=[...new Set([primary,...(hasImages?[HYDROGEN,SUPER_VL,KIMI]:[HYDROGEN]),...modelCandidates(primary,hasImages),KIMI,MODEL,SUPER_VL])].filter(m=>m&&configured(m));
-  const healthy=listed.filter(m=>!modelHealth(client).get(m)?.hard);
+  const healthy=listed.filter(m=>!modelHealth(client).has(m));
   return healthy.length?healthy:listed;
 }
 function providerFailure(model,e){
@@ -169,7 +169,9 @@ function imageSettings(prompt,quality='high',refs=[]){
     if(width<256||height<256||width>1920||height>1920)throw Error('Image prompt requests unsupported dimensions. Choose 256–1920 pixels on each side.');
   }else{
     let ratio=1;
-    const r=q.match(/\b(\d{1,2})\s*:\s*(\d{1,2})\b/);
+    // A clock time in the scene (12:30, 09:16) is not an aspect ratio.
+    const ratioMatches=[...q.matchAll(/\b(\d{1,2})\s*:\s*(\d{1,2})\b/g)];
+    const r=ratioMatches.find(m=>{const before=q.slice(Math.max(0,m.index-32),m.index),after=q.slice(m.index+m[0].length,m.index+m[0].length+24);return /(?:aspect(?: ratio)?|ratio)\s*[:=]?\s*$/.test(before)||/^\s*(?:aspect|ratio|format)\b/.test(after)||(!/\b(?:at|time|clock|showing|reads?)\s*$/.test(before)&&!/^\s*(?:am|pm|a\.m\.|p\.m\.)\b/.test(after)&&!/^0/.test(m[1])&&Number(m[1])>0&&Number(m[2])>0&&Number(m[1])/Number(m[2])<=7.5&&Number(m[1])/Number(m[2])>=1/7.5);});
     if(r&&Number(r[1])>0&&Number(r[2])>0){ratio=Number(r[1])/Number(r[2]);if(ratio>7.5||ratio<1/7.5)throw Error('Image prompt requests an unsupported aspect ratio.');}
     else if(/\b(?:widescreen)\b/.test(q))ratio=16/9;
     else if(/\b(?:landscape orientation|landscape format|horizontal|landscape image)\b/.test(q))ratio=4/3;
@@ -179,39 +181,94 @@ function imageSettings(prompt,quality='high',refs=[]){
     const round=n=>Math.max(256,Math.min(1920,Math.round(n/16)*16));
     width=round(side*Math.min(1,ratio));height=round(side*Math.min(1,1/ratio));
   }
-  const seedMatch=q.match(/\bseed\s*[:=]?\s*(\d{1,10})\b/);
-  if(seedMatch&&Number(seedMatch[1])>4294967295)throw Error('Image prompt requests an unsupported seed. Use a seed from 0 to 4294967295.');
+  const seedMatch=q.match(/\bseed\s*[:=]?\s*(-?\d+)\b/);
+  if(seedMatch&&(!Number.isSafeInteger(Number(seedMatch[1]))||Number(seedMatch[1])<0||Number(seedMatch[1])>4294967295))throw Error('Image prompt requests an unsupported seed. Use a seed from 0 to 4294967295.');
   const seed=seedMatch?Number(seedMatch[1]):null;
-  return {model:IMAGE_MODELS[quality],quality,width,height,seed,steps:quality==='studio'?25:null,resolutionLimited:!dimensions&&/\b(?:2k|4k|8k|ultra[- ]?hd)\b/i.test(q)};
+  return {model:IMAGE_MODELS[quality],quality,width,height,seed,steps:quality==='studio'?25:null,explicitDimensions:Boolean(dimensions),resolutionLimited:!dimensions&&/\b(?:2k|4k|8k|ultra[- ]?hd)\b/i.test(q)};
 }
 function imageDimensions(prompt,refs,quality='high'){const s=imageSettings(prompt,quality,refs);return [s.width,s.height];}
-async function cloudImage(prompt,refs,{quality='high',fetcher=fetch,account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN,signal=AbortSignal.timeout(150000)}={}){
+// Keep upstream error details private: classify structured Cloudflare errors without
+// echoing provider text, prompts, account IDs, bearer tokens or reference photos.
+async function readImageError(res){
+  const reader=res.body?.getReader();if(!reader)return null;
+  try{
+    const chunks=[];let size=0;
+    for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>16384){await reader.cancel();return null;}chunks.push(Buffer.from(value));}
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  }catch{return null;}
+}
+function imageProviderError(res,settings,refCount,payload){
+  const entries=[...(Array.isArray(payload?.errors)?payload.errors:[]),...(Array.isArray(payload?.result?.errors)?payload.result.errors:[]),payload?.error,payload?.result,payload].filter(v=>v&&typeof v==='object');
+  const codes=[...new Set(entries.map(e=>String(e.code??'')).filter(c=>/^\d{1,8}$/.test(c)))].slice(0,6);
+  const msg=entries.map(e=>typeof e.message==='string'?e.message.slice(0,1000):'').join(' ').toLowerCase();
+  const has=(...values)=>values.some(v=>codes.includes(String(v)));
+  const status=res.status;
+  let category='unknown',detail;
+  if(has(3036)){category='quota';detail='Cloudflare daily image quota is exhausted. Wait for the allocation to reset or review your Workers AI plan.';}
+  else if(has(3040)){category='capacity';detail='Cloudflare image generation is temporarily at capacity. Try again later.';}
+  else if(has(5035)){category='plan';detail='Cloudflare reports that this image model requires a paid Workers plan. Select a different image quality or review your plan.';}
+  else if(has(5007,3042,5028)||status===404||status===410){category='model';detail='Cloudflare does not have the selected image model available. Select a different image quality.';}
+  else if(has(5018,5016,3023,3041)||status===401||status===403){category='access';detail='Cloudflare denied access to the selected image model. Check Workers AI permission, account and model access.';}
+  else if(status===429){category='quota';detail='Cloudflare image quota or rate limit reached. Try again later or check your Workers AI usage.';}
+  else if(has(3006)||status===413){category='size';detail='Cloudflare rejected the request as too large. Use fewer reference photos or a smaller image.';}
+  else if(has(3007,3008)||status===408||status===504){category='timeout';detail='Cloudflare image generation timed out. Try again, or select Fast image quality.';}
+  else if(/\b(?:safety|moderation|content policy|prohibited content|blocked prompt)\b/.test(msg)){category='policy';detail='Cloudflare rejected the image under its content checks.';}
+  else if(has(5004)){category='reference';detail='Cloudflare rejected the reference image data. Attach the image again using the image tool.';}
+  else if(has(3003)||/\b(?:multipart|boundary)\b/.test(msg)&&/\b(?:missing|required|invalid|malformed)\b/.test(msg)){category='format';detail='Cloudflare rejected the multipart request format. Check the image provider configuration and deployment logs.';}
+  else if(status===400&&/\b(?:width|height|dimensions?|resolution|megapixels?|pixel count)\b/.test(msg)&&/\b(?:invalid|unsupported|exceed\w*|maximum|minimum|multiple|range|must|too (?:large|small)|not supported|limit)\b/.test(msg)){category='dimensions';detail='Cloudflare rejected the requested image dimensions. Try an explicit 1024x1024 image size or another supported size.';}
+  else if(status===400||status===422){category='input';detail='Cloudflare rejected the image request. Try 1024x1024 or select Fast image quality. If it still fails, check the provider error code in Vercel logs.';}
+  else if(status>=500){category='service';detail='Cloudflare image service is temporarily unavailable. Try again later.';}
+  else detail='Cloudflare did not return a usable image. Check the deployment logs for the provider error code.';
+  const ray=res.headers.get('cf-ray');
+  console.warn('Image provider rejection:',JSON.stringify({status,codes,category,model:settings.model,width:settings.width,height:settings.height,referenceCount:refCount,...(ray&&/^[a-zA-Z0-9-]{1,64}$/.test(ray)?{ray}: {})}));
+  const error=new Error(detail+' (HTTP '+status+(codes.length?', Cloudflare code '+codes.join(', '):'')+').');
+  error.imageCategory=category;return error;
+}
+async function cloudImage(prompt,refs,{quality='high',fetcher=fetch,account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN,signal=AbortSignal.timeout(150000),onStatus=()=>{}}={}){
   if(!account||!token)throw Error('Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Vercel first.');
-  const settings=imageSettings(prompt,quality,refs),{width,height,model,seed}=settings,form=new FormData();
-  // Preserve the original wording, including text to render and aesthetic constraints.
-  // For edits, clarify that unchanged details are to be retained; do not rewrite the user's prompt.
+  const original=imageSettings(prompt,quality,refs),{model,seed}=original;
+  let settings=original,retried=false;
   const instruction=refs.length&&!/\b(?:replace everything|change everything|completely redesign|from scratch)\b/i.test(prompt)?'\nUse the attached reference image(s). Preserve details not explicitly requested to change.':'';
-  form.append('prompt',prompt+instruction);form.append('width',String(width));form.append('height',String(height));
-  if(seed!==null)form.append('seed',String(seed));
-  if(settings.steps!==null)form.append('steps',String(settings.steps));
-  refs.forEach((r,i)=>form.append('input_image_'+i,new Blob([r.bytes],{type:'image/jpeg'}),`reference-${i}.jpg`));
-  // Do not set Content-Type manually: fetch supplies the multipart boundary.
-  const res=await fetcher(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${model}`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:form,signal});
-  if(!res.ok){console.warn('Image provider HTTP:',res.status);throw Error(res.status===429?'Cloudflare image quota or rate limit reached.':res.status===401||res.status===403?'Cloudflare denied the image request. Check Workers AI permission and account access.':`Image provider unavailable (HTTP ${res.status}). Try again later.`);}
+  async function requestImage(s){
+    const form=new FormData();form.append('prompt',prompt+instruction);form.append('width',String(s.width));form.append('height',String(s.height));
+    if(seed!==null)form.append('seed',String(seed));
+    if(s.steps!==null)form.append('steps',String(s.steps));
+    refs.forEach((r,i)=>form.append('input_image_'+i,new Blob([r.bytes],{type:'image/jpeg'}),`reference-${i}.jpg`));
+    // The native fetch implementation adds the matching multipart boundary.
+    try{return await fetcher(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${model}`,{method:'POST',headers:{Authorization:`Bearer ${token}`},body:form,signal});}
+    catch(e){if(signal.aborted||/abort|timeout|timed out/i.test(String(e?.name)+' '+String(e?.message)))throw Error('Cloudflare image generation timed out. Try again or select Fast image quality.');throw Error('Cloudflare image connection failed. Check provider availability and try again.');}
+  }
+  let res=await requestImage(settings);
+  if(!res.ok){
+    const error=imageProviderError(res,settings,refs.length,await readImageError(res));
+    // Only retry a clearly identified dimensions rejection for an automatically
+    // selected size. Never change the selected model or an explicit resolution,
+    // and never retry quota, permission, policy, network or ambiguous failures.
+    if(error.imageCategory!=='dimensions'||original.explicitDimensions||original.resolutionLimited||Math.max(original.width,original.height)<=1024||signal.aborted)throw error;
+    const scale=1024/Math.max(original.width,original.height),round=v=>Math.max(256,Math.round(v/16)*16);
+    const smaller={...original,width:round(original.width*scale),height:round(original.height*scale)};
+    // Do not silently turn an extreme portrait/landscape request into a different composition.
+    if(Math.abs((smaller.width/smaller.height)/(original.width/original.height)-1)>0.03)throw error;
+    settings=smaller;retried=true;
+    onStatus('Retrying the same image model at '+settings.width+' × '+settings.height+' after a dimension rejection…');
+    res=await requestImage(settings);
+    if(!res.ok)throw imageProviderError(res,settings,refs.length,await readImageError(res));
+  }
+  const {width,height}=settings;
   // Bound both binary and JSON/base64 response bodies, even when Content-Length is absent.
   const cap=IMAGE_MAX*2, reader=res.body?.getReader();if(!reader)throw Error('Image provider returned an empty response.');
   let size=0;const chunks=[];for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>cap){await reader.cancel();throw Error('Generated image exceeds the supported size.');}chunks.push(Buffer.from(value));}
   let bytes=Buffer.concat(chunks);
   if((res.headers.get('content-type')||'').includes('json')||bytes[0]===123){
     let j;try{j=JSON.parse(bytes.toString('utf8'));}catch{throw Error('Image provider returned invalid JSON.');}
-    if(j.success===false)throw Error('Cloudflare could not generate the image. Check its dashboard for details.');
+    if(j.success===false)throw imageProviderError(res,settings,refs.length,j);
     const encoded=j.result?.image??j.image;
     if(typeof encoded!=='string'||!(/^[A-Za-z0-9+/]+={0,2}$/).test(encoded)||encoded.length>Math.ceil(IMAGE_MAX/3)*4+4)throw Error('Image provider did not return a supported image.');
     bytes=Buffer.from(encoded,'base64');
   }
   const mime=imageMime(bytes);if(!mime||bytes.length>IMAGE_MAX)throw Error('Image provider returned an unsupported or oversized image.');
   const actual=outputSize(bytes,mime);if(!actual||!actual.width||!actual.height||actual.width>4096||actual.height>4096)throw Error('Image provider returned an invalid image header or dimensions.');
-  const warnings=[];if(settings.resolutionLimited)warnings.push('This provider supports at most 1920 pixels per side; native 2K/4K/8K output is not available.');
+  const warnings=[];if(retried)warnings.push('The provider rejected the automatic '+original.width+' × '+original.height+' size. Retried at '+width+' × '+height+' using the same selected model.');if(settings.resolutionLimited)warnings.push('This provider supports at most 1920 pixels per side; native 2K/4K/8K output is not available.');
   if(actual.width!==width||actual.height!==height)warnings.push('Requested '+width+' × '+height+'; provider returned '+actual.width+' × '+actual.height+'.');
   return {bytes,mime,model,width:actual.width,height:actual.height,warning:warnings.join(' ')};
 }
@@ -267,7 +324,7 @@ function imageStream(request,body,owner,intent,latest){
       const quality=body.imageQuality===undefined?'high':body.imageQuality;
       const config=imageSettings(prompt,quality,refs);
       send({status:(refs.length?'Editing image':'Generating image')+' · '+(quality==='studio'?'Studio quality':quality==='high'?'High quality':'Fast')+' · '+config.width+' × '+config.height+'…'});
-      const output=await cloudImage(prompt,refs,{quality});
+      const output=await cloudImage(prompt,refs,{quality,onStatus:status=>send({status})});
       send({model:output.model,...(output.warning?{warning:output.warning}:{})});
       const answer=body.temporary===true?`[[ND_TEMP_IMAGE:${output.mime};base64,${output.bytes.toString('base64')}]]`:await storeChatImage(owner,body.save,output);
       send(answer);
@@ -287,12 +344,14 @@ function imageStream(request,body,owner,intent,latest){
 function requestPolicy(ask, mode, think, hasImages=false, web=true){
   const q=questionText(ask), contract=plainContract(q);
   const sourceRequest=/\b(?:cite|citations?|references?|sources?|according to|look up|search (?:the web|online|for)|web search|browse|research|verify|fact.check|official|published|evidence)\b/i.test(q);
-  const changing=freshPattern.test(q)||/\b(?:price|weather|forecast|exchange rate|availability|opening hours|as of|right now|version|release date)\b/i.test(q);
+  const explicitSearch=/\b(?:search (?:the web|online|for)|web search|look up|browse|cite|citations?|verify|fact.check|use (?:current|live|official) (?:sources?|data))\b/i.test(q);
+  const transformation=/^\s*(?:please\s+)?(?:rewrite|rephrase|proofread|translate|polish|correct (?:the )?grammar|shorten|summari[sz]e (?:this|the following)|format (?:this|the following))\b/i.test(q);
+  const changing=!transformation&&(freshPattern.test(q)||/\b(?:price|weather|forecast|exchange rate|availability|opening hours|as of|right now|version|release date)\b/i.test(q));
   const artifact=/\b(?:create|generate|make|prepare|write|export|produce|build)\b[\s\S]{0,100}\b(?:pdf|docx|pptx|powerpoint|slides?|presentation|xlsx|excel|spreadsheet|document|report)\b/i.test(q)||mode==='artifact';
-  const academic=!contract&&(numberedPattern.test(q)||Boolean(referenceLead(q))||mode==='study'||(sourceRequest&&academicHint(q,mode)));
+  const academic=!contract&&(!transformation||explicitSearch)&&(numberedPattern.test(q)||Boolean(referenceLead(q))||mode==='study'||(sourceRequest&&academicHint(q,mode)));
   const attached=/<file\b|<photo_descriptions\b/i.test(ask);
   const complex=think||['reasoning','research','agent','collaborate','developer','data'].includes(mode)||/\b(?:prove|derive|debug|refactor|architecture|optimi[sz]e|theorem|backpropagation|algorithmic complexity|research report)\b/i.test(q)||q.length>3500||explicitTopics(q).length>1;
-  const research=web&&!localOnly.test(q)&&!contract&&!calculationOnly(q,ask)&&(sourceRequest||changing||academic||['research','agent'].includes(mode))&&(!attached||sourceRequest||['research','agent'].includes(mode));
+  const research=web&&!localOnly.test(q)&&!contract&&!calculationOnly(q,ask)&&(!transformation||explicitSearch||['research','agent'].includes(mode))&&(sourceRequest||changing||academic||['research','agent'].includes(mode))&&(!attached||sourceRequest||['research','agent'].includes(mode));
   const fast=!research&&!academic&&!complex&&!artifact&&!contract&&!hasImages&&!attached;
   return {fast,research,academic,complex,artifact,contract};
 }
@@ -462,7 +521,8 @@ const handler = async (request) => {
         let described = false;
         for (const model of candidates) {
           const silent = new AbortController();
-          const timer = setTimeout(() => silent.abort(), firstResponseBudget(model,manual,policy.fast));
+          let timer;
+          const armTimeout=ms=>{clearTimeout(timer);timer=setTimeout(()=>silent.abort(),ms);};
           try {
             if (hasImages && !supportsImages(model) && !described) {
               send(JSON.stringify({ status: 'Vision fallback: reading photos…' }));
@@ -475,6 +535,7 @@ const handler = async (request) => {
               described = true;
             }
             send(JSON.stringify({ status: `Using ${label(model)}…` }));
+            armTimeout(firstResponseBudget(model,manual,policy.fast));
             const stream = await client.chat.completions.create({
               model,
               messages: [{ role: 'system', content: system(model,searched) }, ...(supportsImages(model) ? nativeMessages() : prepared)],
@@ -482,14 +543,13 @@ const handler = async (request) => {
               max_tokens: policy.fast?4096:model===KIMI?16384:route.think?12000:academic&&grounding?.topics.length>4?12000:8192,
               stream: true,
             }, { signal: AbortSignal.any([silent.signal, limit]), maxRetries: 0 });
-            selectedModel = model;
             truncated = false;
             for await (const chunk of stream) {
               if(chunk.usage)usage=chunk.usage;
-              if (chunk.choices[0]?.finish_reason === 'length') truncated = true;
+              if (['length','content_filter','tool_calls','function_call'].includes(chunk.choices[0]?.finish_reason)) truncated = true;
               const delta = chunk.choices[0]?.delta;
-              if (delta?.content || delta?.reasoning_content) clearTimeout(timer);
-              if (delta?.content) { if(firstToken===null){firstToken=Date.now()-startedAt;send(JSON.stringify({model,requestedModel:requested}));console.info('Model answered:',JSON.stringify({requested,actual:model}));}answer += delta.content; if (!qualityMode) send(JSON.stringify(delta.content)); }
+              if (delta?.content || delta?.reasoning_content) armTimeout(manual?90000:60000);
+              if (delta?.content) { if(firstToken===null){selectedModel=model;firstToken=Date.now()-startedAt;send(JSON.stringify({model,requestedModel:requested}));console.info('Model answered:',JSON.stringify({requested,actual:model}));}answer += delta.content; if (!qualityMode) send(JSON.stringify(delta.content)); }
             }
             if (!answer) throw new Error('the model did not reply');
             modelHealth(client).delete(model);
@@ -538,10 +598,10 @@ const handler = async (request) => {
             answer+='\n\n'+checks.join('\n');
           }
           if(contributions.length&&!contract&&!/<create_document\b/i.test(answer))answer+='\n\n_Model collaboration: '+contributions.map(x=>label(x.model)).join(', ')+' supplied analyses; '+label(selectedModel)+' synthesized the response. Participation is not proof of accuracy._';
-          if(truncated)answer+='\n\n_The initial answer reached its output limit; check completeness._';
+          if(truncated)answer+='\n\n_The provider stopped before normal completion; check completeness._';
           send(JSON.stringify(answer)); delivered=true;
         } else if (truncated && answer && !qualityMode) {
-          const note='\n\n_The answer reached its output limit and may be incomplete._';
+          const note='\n\n_The provider stopped before normal completion; the answer may be incomplete._';
           answer+=note;send(JSON.stringify(note));
         }
         if (limit.aborted) throw new Error('the answer took too long');
@@ -607,9 +667,12 @@ function plainContract(ask){
   const q=String(ask);if(explicitTopics(q).length!==1||/\b(?:document|powerpoint|presentation|pdf|slides?|citations?|cite|references?|sources?|according to|latest|current|today|browse|search the web|web search)\b/i.test(q)||numberedPattern.test(q))return null;
   const small='one|two|three|four|five|six|seven|eight|nine|ten', count='(\\d{1,4}|'+small+')', toCount=x=>/^\d+$/.test(x)?Number(x):small.split('|').indexOf(x.toLowerCase())+1;
   const words=q.match(new RegExp('\\bexactly\\s+'+count+'\\s+words?\\b','i')),paras=q.match(new RegExp('\\bexactly\\s+'+count+'\\s+paragraphs?\\b','i')),each=q.match(new RegExp('\\beach\\s+(?:paragraph\\s+)?(?:containing|contains|with|of)\\s+(?:exactly\\s+)?'+count+'\\s+(words?|sentences?)\\b','i')),noCode=/\b(?:without (?:using )?(?:any )?(?:programming )?code|no code)\b/i.test(q),noStructure=/\b(?:without|no)\s+(?:using\s+)?(?:any\s+)?(?:bullet points|headings|tables)/i.test(q);
-  if(!words&&!paras&&!each&&!noCode&&!noStructure)return null;
+  const bullets=q.match(new RegExp('\\bexactly\\s+'+count+'\\s+(?:bullet points|bullets|list items)\\b','i'));
+  const sentences=!each?q.match(new RegExp('\\bexactly\\s+'+count+'\\s+sentences?\\b','i')):null;
+  const tableRows=/\btable\b/i.test(q)?q.match(new RegExp('\\bexactly\\s+'+count+'\\s+(?:data rows|body rows|comparison parameters|comparison criteria)\\b','i')):null;
+  if(!words&&!paras&&!each&&!noCode&&!noStructure&&!bullets&&!sentences&&!tableRows)return null;
   const excluded=noStructure?(q.match(/\b(?:without|no)\s+(?:using\s+)?(?:any\s+)?((?:bullet points|headings|tables)(?:\s*(?:,|and|or)\s*(?:bullet points|headings|tables))*)/i)?.[1]||''):'';
-  return {words:words&&(!each||!each[2].startsWith('word'))?toCount(words[1]):null,paragraphs:paras?toCount(paras[1]):null,each:each?{n:toCount(each[1]),unit:each[2].toLowerCase()}:null,noCode,noStructure,excluded:excluded.toLowerCase()};
+  return {words:words&&(!each||!each[2].startsWith('word'))?toCount(words[1]):null,paragraphs:paras?toCount(paras[1]):null,each:each?{n:toCount(each[1]),unit:each[2].toLowerCase()}:null,noCode,noStructure,excluded:excluded.toLowerCase(),bullets:bullets?toCount(bullets[1]):null,sentences:sentences?toCount(sentences[1]):null,tableRows:tableRows?toCount(tableRows[1]):null};
 }
 function contractIssues(answer,c){
   if(!c)return [];const a=String(answer).trim(),p=a.split(/\n\s*\n/).filter(Boolean),issues=[];
@@ -618,6 +681,10 @@ function contractIssues(answer,c){
   if(c.words!==null&&countWords(a)!==c.words)issues.push('Expected exactly '+c.words+' whitespace-delimited words; got '+countWords(a)+'.');
   if(c.paragraphs!==null&&p.length!==c.paragraphs)issues.push('Expected exactly '+c.paragraphs+' paragraphs; got '+p.length+'.');
   if(c.each){for(let i=0;i<p.length;i++){const actual=c.each.unit.startsWith('word')?countWords(p[i]):countSentences(p[i]);if(actual!==c.each.n)issues.push('Paragraph '+(i+1)+' has '+actual+' '+c.each.unit+'; expected '+c.each.n+'.');}}
+  const structural=a.replace(/(?:^|\n)\s*(?:```|~~~)[^\n]*\n[\s\S]*?(?:\n\s*(?:```|~~~)[^\n]*|$)/g,'\n');
+  if(c.bullets!=null){const n=(structural.match(/^\s*(?:[-*+•]\s+|\d+[.)]\s+)/gm)||[]).length;if(n!==c.bullets)issues.push('Expected exactly '+c.bullets+' list items; got '+n+'.');}
+  if(c.sentences!=null&&countSentences(a)!==c.sentences)issues.push('Expected exactly '+c.sentences+' sentences; got '+countSentences(a)+'.');
+  if(c.tableRows!=null){const lines=structural.split('\n');const counts=[];for(let i=1;i<lines.length;i++){if(!/^\s*\|?\s*:?-{3,}/.test(lines[i])||!lines[i].includes('|')||!lines[i-1].includes('|'))continue;let n=0;while(i+1<lines.length&&lines[i+1].includes('|')&&lines[i+1].trim()){n++;i++;}counts.push(n);}if(counts.length!==1||counts[0]!==c.tableRows)issues.push('Expected one Markdown table with '+c.tableRows+' data rows; found '+(counts.length?counts.join(', '):'no tables')+'.');}
   if(c.noCode&&/(?:```|~~~|^\s{4}(?:def |function |for |while |import |class ))/m.test(a))issues.push('Contains a code block despite the no-code constraint.');
   if(c.noStructure&&((c.excluded.includes('headings')&&/^\s*#{1,6}\s/m.test(a))||(c.excluded.includes('bullet points')&&/^\s*(?:[-*•]\s|\d+[.)]\s)/m.test(a))||(c.excluded.includes('tables')&&/^\s*\|/m.test(a))))issues.push('Contains a structure explicitly excluded by the request.');
   return issues;

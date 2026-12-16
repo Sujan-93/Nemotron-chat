@@ -8,13 +8,7 @@ const Docs = (() => {
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
   };
-  const script = src => new Promise((ok, fail) => {
-    if (document.querySelector(`script[src="${src}"]`)) return ok();
-    const s = document.createElement('script');
-    s.src = src; s.onload = ok;
-    s.onerror = () => { s.remove(); fail(new Error('Couldn’t load the file maker. Check your connection.')); };
-    document.head.append(s);
-  });
+  const script = src => NemotronAssets.load(src);
   const dec = s => s.replace(/&(amp|lt|gt|quot|#39);/g, (m, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
   const plain = toks => (toks || []).map(t => t.tokens ? plain(t.tokens) : dec(t.text ?? t.raw ?? '')).join('');
   const lex = md => {if(!globalThis.marked)throw Error('Markdown renderer unavailable. Check your connection and reload; Markdown download remains available.');return marked.lexer(md);};
@@ -248,23 +242,25 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
     wrap.append(t); return wrap;
   }
 
-  async function showPreview(doc, box) {
+  async function showPreview(doc, box, blobFor) {
     const f = doc.format, md = doc.body, cleanMd=NemotronDesign.parse(md).body.replace(/^\s*\[pagebreak\]\s*$/gmi,'');
     box.className = 'docPreview'; box.replaceChildren();
     if (f === 'pdf') {
-      doc.blob ||= await build(f, doc.name, md);
+      doc.blob ||= await blobFor();
       await script(CDN + 'pdfjs-dist@3.11.174/build/pdf.min.js');
       pdfjsLib.GlobalWorkerOptions.workerSrc = CDN + 'pdfjs-dist@3.11.174/build/pdf.worker.min.js';
       const pdf = await pdfjsLib.getDocument({ data: await doc.blob.arrayBuffer(), isEvalSupported: false }).promise;
-      const width = Math.min(640, box.clientWidth - 24), dpr = Math.min(2, devicePixelRatio || 1);
+      try{
+      const width = Math.max(160,Math.min(640, box.clientWidth - 24)), dpr = Math.min(2, devicePixelRatio || 1);
       for (let n = 1; n <= Math.min(pdf.numPages, 12); n++) {
         const page = await pdf.getPage(n), base = page.getViewport({ scale: 1 }), k = width / base.width;
         const vp = page.getViewport({ scale: k * dpr }), c = el('canvas', 'sheet');
         c.width = vp.width; c.height = vp.height; c.style.width = width + 'px'; c.style.height = vp.height / dpr + 'px';
         box.append(c);
-        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;page.cleanup();
       }
       if (pdf.numPages > 12) box.append(el('p', 'more', `Showing 12 of ${pdf.numPages} pages. Download to see all.`));
+      }finally{await pdf.destroy();}
     } else if (f === 'docx') {
       const p = el('div', 'sheet paper'); p.innerHTML = safe(cleanMd); box.append(p);
     } else if (f === 'pptx') {
@@ -353,33 +349,37 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
     const title = document.createElement('strong'); title.textContent = `${doc.name}.${doc.format}`;
     const kind = document.createElement('span'); kind.textContent = FORMATS[doc.format];
     info.append(title, kind);
-    const view = document.createElement('button'); view.type = 'button'; view.textContent = 'Preview';
-    const get = document.createElement('button'); get.type = 'button'; get.className = 'primary'; get.textContent = 'Download';
-    const qa=document.createElement('button');qa.type='button';qa.textContent='Quality check';
-    const edit=document.createElement('button');edit.type='button';edit.textContent='Edit';edit.onclick=()=>Workspace.editArtifact(doc);
-    head.append(info, view, edit, ...( ['pdf','pptx'].includes(doc.format)?[qa]:[]), get);
+    const view=actionButton('eye','Preview document');view.setAttribute('aria-expanded','false');
+    const get=actionButton('download','Download document');
+    const qa=actionButton('shield','Quality check');
+    const edit=actionButton('edit','Edit document');edit.onclick=()=>Workspace.editArtifact(doc);
+    const tools=document.createElement('div');tools.className='nd-doc-actions';tools.setAttribute('role','group');tools.setAttribute('aria-label','Document actions');
+    tools.append(view,edit,...(['pdf','pptx'].includes(doc.format)?[qa]:[]),get);head.append(info,tools);
+    // Build once even if Preview, Quality check and Download are clicked concurrently.
+    let building=null;
+    const blobFor=()=>doc.blob?Promise.resolve(doc.blob):building||(building=build(doc.format,doc.name,doc.body).then(blob=>doc.blob=blob).finally(()=>{building=null;}));
     const preview = document.createElement('div'); preview.className = 'docPreview'; preview.hidden = true;
     const report=document.createElement('div');report.className='docPreview note';report.hidden=true;
     async function check(blob){const cfg=NemotronDesign.parse(doc.body).design;const r=doc.format==='pdf'?await NemotronBrowserQA.inspectPDF(blob,cfg.pages,true):await NemotronBrowserQA.inspectPPTX(blob);if(doc.format==='pptx'&&cfg.slides&&r.count!==cfg.slides)r.issues.unshift('Slide count is '+r.count+'; requested '+cfg.slides+'.');report.hidden=false;report.replaceChildren();const line=document.createElement('p');line.textContent=r.issues.length?'Quality check: '+r.issues.length+' possible issue(s)':'Quality check: no issues detected by available checks';report.append(line);for(const msg of [...r.issues,...r.notes]){const p=document.createElement('p');p.textContent=msg;report.append(p);}return r;}
-    qa.onclick=async()=>{qa.disabled=true;try{doc.blob ||= await build(doc.format,doc.name,doc.body);await check(doc.blob);}catch(e){report.hidden=false;report.textContent=e.message;}finally{qa.disabled=false;}};
+    qa.onclick=async()=>{qa.disabled=true;try{await check(await blobFor());}catch(e){report.hidden=false;report.textContent=e.message;}finally{qa.disabled=false;}};
     view.onclick = async () => {
-      preview.hidden = !preview.hidden; view.textContent = preview.hidden ? 'Preview' : 'Hide';
+      preview.hidden = !preview.hidden;setAction(view,preview.hidden?'eye':'eyeOff',preview.hidden?'Preview document':'Hide preview');view.setAttribute('aria-expanded',String(!preview.hidden));
       if (preview.hidden || preview.dataset.ready) return;
-      preview.textContent = 'Preparing preview…'; preview.className = 'docPreview note';
-      try { await showPreview(doc, preview); preview.dataset.ready = '1'; }
+      preview.textContent = 'Preparing preview…'; preview.className = 'docPreview note';view.disabled=true;preview.setAttribute('aria-busy','true');
+      try { await showPreview(doc, preview,blobFor); preview.dataset.ready = '1'; }
       catch (e) { preview.textContent = e.message || 'Couldn’t make a preview.'; }
-      preview.classList.remove('note');
+      finally{preview.classList.remove('note');preview.removeAttribute('aria-busy');view.disabled=false;}
     };
     get.onclick = async () => {
-      get.disabled = true; get.textContent = 'Making…';
+      get.disabled = true;setAction(get,'download','Preparing download');announce('Preparing document…');
       try {
-        const blob = doc.blob ||= await build(doc.format, doc.name, doc.body);
-        if(['pdf','pptx'].includes(doc.format)){try{const r=await check(blob);if(doc.format==='pptx'&&NemotronDesign.parse(doc.body).design.slides&&r.count!==NemotronDesign.parse(doc.body).design.slides){get.textContent='Download';get.disabled=false;alert('Exact slide count could not be satisfied. Please regenerate.');return;}if(r.issues.length&&!confirm('Quality checker found possible layout issues. Download anyway?')){get.textContent='Download';get.disabled=false;return;}}catch(e){report.hidden=false;report.textContent='Quality check unavailable: '+e.message;if(!confirm('Quality check unavailable. Download anyway?')){get.textContent='Download';get.disabled=false;return;}}}
+        const blob = await blobFor();
+        if(['pdf','pptx'].includes(doc.format)){try{const r=await check(blob);if(doc.format==='pptx'&&NemotronDesign.parse(doc.body).design.slides&&r.count!==NemotronDesign.parse(doc.body).design.slides){setAction(get,'download','Download document');get.disabled=false;alert('Exact slide count could not be satisfied. Please regenerate.');return;}if(r.issues.length&&!confirm('Quality checker found possible layout issues. Download anyway?')){setAction(get,'download','Download document');get.disabled=false;return;}}catch(e){report.hidden=false;report.textContent='Quality check unavailable: '+e.message;if(!confirm('Quality check unavailable. Download anyway?')){setAction(get,'download','Download document');get.disabled=false;return;}}}
         const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${doc.name}.${doc.format}` });
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-        get.textContent = 'Download again';
-      } catch (e) { alert(e.message || 'Couldn’t make the file.'); get.textContent = 'Download'; }
+        setAction(get,'check','Downloaded');announce('Document downloaded');setTimeout(()=>setAction(get,'download','Download document'),1400);
+      } catch (e) { alert(e.message || 'Couldn’t make the file.'); setAction(get,'download','Download document'); }
       get.disabled = false;
     };
     el.append(head, preview, report);

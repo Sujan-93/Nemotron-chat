@@ -1,6 +1,3 @@
-# Adaptive Nemotron routing
-Replace api/chat.js and public/app.js in your existing repository, or deploy this source tree. Keep your existing Vercel environment variables and database. No schema changes required. Never commit .env. The ZIP intentionally excludes credentials and Git history.
+# Current upgrade instructions
 
-Auto mode routes images directly to Super VL, explicit deep thinking and difficult text to Ultra, and uses a bounded Super VL classifier for ambiguous text. The existing text Super remains a final fallback. If native vision fails before streaming text, the existing Nano/Gemini description pipeline feeds Ultra. Once text has streamed, errors are reported rather than mixing model outputs. The model label is shown on the live answer, not persisted in the database. Raw images remain in the current browser session only; after reload, native image follow-ups require reattachment. Web search now uses the planner instead of searching every ordinary question.
-
-Checks: node --check api/chat.js; node --check public/app.js; node --test tests/router.test.mjs. Live NVIDIA/Vercel/database integration not tested. Existing public API security limitations remain. Rotate keys previously shared in the original archive.
+See RELEASE.md for V7.2 installation, configuration and validation. Older upgrade packages are historical; do not install them over this release.

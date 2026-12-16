@@ -287,3 +287,39 @@ const imageResponse=await sendRequest({...baseRequest,imageQuality:'studio',mess
 assert.equal(imageResponse.status,200);assert.equal(imageCalls,1);assert.equal(calls.length,0);assert.ok(imageResponse.events.some(e=>e?.model==='@cf/black-forest-labs/flux-2-dev'));assert.ok(imageResponse.events.some(e=>typeof e==='string'&&e.startsWith('[[ND_TEMP_IMAGE:image/png;base64,')));assert.match(imageResponse.text,/data: \[DONE\]/);console.log('OK full temporary image handler: validated reference, selected Studio, output event, no LLM or web calls');
 imageCalls=0;const noRef=await sendRequest({...baseRequest,imageQuality:'studio',messages:[{role:'user',content:'Edit this image: change the background.'}]});assert.equal(imageCalls,0);assert.ok(noRef.events.some(e=>typeof e==='string'&&e.includes('Attach a photo')));console.log('OK full image handler rejects missing edit reference without provider call');
 const invalidResolution=await sendRequest({...baseRequest,imageQuality:'high',messages:[{role:'user',content:'Create an image 3840x2160'}]});assert.equal(imageCalls,0);assert.ok(invalidResolution.events.some(e=>typeof e==='string'&&e.includes('unsupported dimensions')));console.log('OK full image handler rejects unavailable resolution before charging quota');
+
+// V7.1.1: reproduce the reported HTTP 400 and preserve the selected quality.
+const opts712={account:'test-account',token:'test-token',signal};
+const reject712=(code,message,status=400)=>Response.json({success:false,errors:[{code,message}]},{status,headers:{'cf-ray':'1234567890abc-TEST'}});
+const sizes712=[];const statuses712=[];
+const recovered712=await m.cloudImage('Create an image: BMW S1000RR',[],{...opts712,onStatus:s=>statuses712.push(s),fetcher:async(url,req)=>{
+ assert.match(url,/flux-2-klein-9b$/);assert.equal(req.body.get('prompt'),'Create an image: BMW S1000RR');sizes712.push([req.body.get('width'),req.body.get('height')]);
+ return sizes712.length===1?reject712(5006,'Invalid dimensions: maximum width and height 1024'):new Response(fakePng,{headers:{'content-type':'image/png'}});
+}});
+assert.deepEqual(sizes712,[['1536','1536'],['1024','1024']]);assert.match(recovered712.warning,/same selected model/);assert.equal(statuses712.length,1);console.log('OK reported motorcycle prompt, explicit dimensions rejection retries once using same high-quality model');
+let attempts712=0;
+await assert.rejects(m.cloudImage('Create an image: BMW S1000RR 1536x1536',[],{...opts712,fetcher:async()=>{attempts712++;return reject712(5006,'Invalid width and height');}}),/requested image dimensions/);assert.equal(attempts712,1);console.log('OK explicitly requested resolution never silently reduced');
+for(const [code,message,status,expected] of [[5007,'No such model',400,/model available/],[3003,'Missing multipart boundary',400,/multipart request format/],[3036,'Allocation exceeded',429,/daily image quota/],[3040,'No capacity',429,/at capacity/],[5035,'Paid plan required',403,/paid Workers plan/],[5006,'Safety policy rejected request',400,/content checks/],[5006,'Unexpected error: PRIVATE-PROMPT-DO-NOT-ECHO',400,/rejected the image request/]]){
+ attempts712=0;await assert.rejects(m.cloudImage('Create an image: BMW S1000RR',[],{...opts712,fetcher:async()=>{attempts712++;return reject712(code,message,status);}}),e=>{assert.match(e.message,expected);assert.match(e.message,new RegExp('Cloudflare code '+code));assert.doesNotMatch(e.message,/PRIVATE-PROMPT-DO-NOT-ECHO|test-token/);return true;});assert.equal(attempts712,1);console.log('OK structured provider error '+code+' / '+status+' classified without blind retry or raw details');
+}
+attempts712=0;await assert.rejects(m.cloudImage('Create an image: BMW S1000RR',[],{...opts712,fetcher:async()=>{attempts712++;return new Response('Bad request',{status:400});}}),/rejected the image request/);assert.equal(attempts712,1);console.log('OK non-JSON HTTP 400 remains actionable');
+await assert.rejects(m.cloudImage('Create an image: BMW S1000RR',[],{...opts712,fetcher:async()=>Response.json({success:false,errors:[{code:3036,message:'Allocation exceeded'}]})}),/daily image quota/);console.log('OK HTTP 200 with success:false is classified correctly');
+imageCalls=0;calls=[];globalThis.fetch=async()=>{imageCalls++;return reject712(5007,'Model unavailable');};
+const cfFailure712=await sendRequest({...baseRequest,imageQuality:'high',messages:[{role:'user',content:'Create an image: BMW S1000RR'}]});assert.equal(imageCalls,1);assert.equal(calls.length,0);assert.ok(cfFailure712.events.some(e=>typeof e==='string'&&e.includes('Cloudflare code 5007')));assert.match(cfFailure712.text,/data: \[DONE\]/);console.log('OK full request returns actionable error code and closes stream without calling text models');
+attempts712=0;await assert.rejects(m.cloudImage('Create an image of a landscape 6:1',[],{...opts712,fetcher:async()=>{attempts712++;return reject712(5006,'Invalid width and height');}}),/requested image dimensions/);assert.equal(attempts712,1);console.log('OK automatic resize does not distort extreme aspect ratios');
+check('rewrite and translation tasks do not trigger web calls because of words in supplied text',()=>{
+  for(const q of ['Rewrite this: our latest research report is ready.','Translate this into Kannada: the current price is ten rupees.','Proofread: explain the 7 layers of the OSI model.']){const p=m.requestPolicy(q,'auto',false);assert.equal(p.research,false,q);assert.equal(p.academic,false,q);}
+  assert.equal(m.requestPolicy('Rewrite this and verify the latest price using official sources.','auto',false).research,true);
+});
+check('image scene clock times and explicit aspect ratios are distinct; seed bounds are enforced',()=>{
+ assert.deepEqual(m.imageDimensions('Create an image of a clock showing 12:30',[]),[1536,1536]);
+ assert.deepEqual(m.imageDimensions('Create an image of a train at 9:16 AM',[]),[1536,1536]);
+ assert.deepEqual(m.imageDimensions('Create an image of a clock showing 12:30, aspect ratio 16:9',[]),[1536,864]);
+ assert.throws(()=>m.imageSettings('Create an image seed -1'),/unsupported seed/);
+ assert.throws(()=>m.imageSettings('Create an image seed 999999999999'),/unsupported seed/);
+});
+check('explicit list, sentence and table-row counts are validated without counting headers or code',()=>{
+ const b=m.plainContract('Explain the concept in exactly 3 bullet points.');assert.equal(b.bullets,3);assert.deepEqual(m.contractIssues('- A\n- B\n- C',b),[]);assert.equal(m.contractIssues('- A\n- B',b).length,1);
+ const c=m.plainContract('Explain it in exactly two sentences.');assert.equal(c.sentences,2);assert.deepEqual(m.contractIssues('First. Second.',c),[]);
+ const d=m.plainContract('Compare Java and C in a table with exactly 2 comparison parameters.');assert.equal(d.tableRows,2);assert.deepEqual(m.contractIssues('| Parameter | Java | C |\n|---|---|---|\n| A | B | C |\n| D | E | F |',d),[]);assert.equal(m.contractIssues('| Parameter | Java | C |\n|---|---|---|\n| A | B | C |',d).length,1);
+});

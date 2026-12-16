@@ -1,7 +1,6 @@
-V7.1 LOCAL VALIDATION — real code, mock providers/storage; no live secrets or API requests
---- Syntax checks ---
-28 JavaScript syntax checks passed
---- Node suite and regression checks ---
+Nemotron Desk V7.2 — final local validation
+
+=== npm test (existing dependencies from supplied project) ===
 
 > nemotron-desk@1.0.0 test
 > node --test tests/*.test.mjs && node tests/release-regression.mjs
@@ -10,108 +9,138 @@ TAP version 13
 # Subtest: manual model takes precedence over automatic route
 ok 1 - manual model takes precedence over automatic route
   ---
-  duration_ms: 0.673154
+  duration_ms: 1.340658
   type: 'test'
   ...
 # Subtest: automatic routing preserves routine and reasoning choices; Kimi for knowledge work
 ok 2 - automatic routing preserves routine and reasoning choices; Kimi for knowledge work
   ---
-  duration_ms: 0.380562
+  duration_ms: 3.59437
   type: 'test'
   ...
 # Subtest: native image capability and fallback order
 ok 3 - native image capability and fallback order
   ---
-  duration_ms: 0.723008
+  duration_ms: 2.466973
   type: 'test'
   ...
 # Subtest: Kimi request does not leak Nemotron specific settings
 ok 4 - Kimi request does not leak Nemotron specific settings
   ---
-  duration_ms: 0.182699
+  duration_ms: 0.435725
   type: 'test'
   ...
 # Subtest: shared provider uses separate credentials and strips NVIDIA options for Gemini
 ok 5 - shared provider uses separate credentials and strips NVIDIA options for Gemini
   ---
-  duration_ms: 1.55735
+  duration_ms: 8.407684
   type: 'test'
   ...
 # Subtest: actual server PPTX writer emits a three-slide editable OOXML file and owner-scoped retrieval
 ok 6 - actual server PPTX writer emits a three-slide editable OOXML file and owner-scoped retrieval
   ---
-  duration_ms: 73.320569
+  duration_ms: 173.203769
   type: 'test'
   ...
 # Subtest: image overrides deep text routing
 ok 7 - image overrides deep text routing
   ---
-  duration_ms: 8.192841
+  duration_ms: 25.478066
   type: 'test'
   ...
 # Subtest: deep mode uses ultra
 ok 8 - deep mode uses ultra
   ---
-  duration_ms: 2.379114
+  duration_ms: 13.121048
   type: 'test'
   ...
 # Subtest: routine request uses super without a model call
 ok 9 - routine request uses super without a model call
   ---
-  duration_ms: 0.31135
+  duration_ms: 0.761746
   type: 'test'
   ...
 # Subtest: architecture triggers reasoning
 ok 10 - architecture triggers reasoning
   ---
-  duration_ms: 0.332892
+  duration_ms: 0.444218
   type: 'test'
   ...
 # Subtest: instant mode suppresses reasoning
 ok 11 - instant mode suppresses reasoning
   ---
-  duration_ms: 0.146416
+  duration_ms: 0.240912
+  type: 'test'
+  ...
+# Subtest: SSE handles split UTF-8, CRLF, comments and multiple events
+ok 12 - SSE handles split UTF-8, CRLF, comments and multiple events
+  ---
+  duration_ms: 5.353498
+  type: 'test'
+  ...
+# Subtest: SSE handles bare CR, multiline data, ignored fields and empty data
+ok 13 - SSE handles bare CR, multiline data, ignored fields and empty data
+  ---
+  duration_ms: 0.586723
+  type: 'test'
+  ...
+# Subtest: SSE never treats a partial event as a completed response
+ok 14 - SSE never treats a partial event as a completed response
+  ---
+  duration_ms: 0.600214
+  type: 'test'
+  ...
+# Subtest: SSE safely parses a large image marker fragmented across chunks
+ok 15 - SSE safely parses a large image marker fragmented across chunks
+  ---
+  duration_ms: 152.096336
+  type: 'test'
+  ...
+# Subtest: SSE rejects oversize events and writes after close
+ok 16 - SSE rejects oversize events and writes after close
+  ---
+  duration_ms: 1.947942
   type: 'test'
   ...
 # Subtest: owner isolation and private gate
-ok 12 - owner isolation and private gate
+ok 17 - owner isolation and private gate
   ---
-  duration_ms: 20.004026
+  duration_ms: 64.431995
   type: 'test'
   ...
 # Subtest: request body and size limits
-ok 13 - request body and size limits
+ok 18 - request body and size limits
   ---
-  duration_ms: 5.197046
+  duration_ms: 7.336913
   type: 'test'
   ...
 # Subtest: chunking and search terms
-ok 14 - chunking and search terms
+ok 19 - chunking and search terms
   ---
-  duration_ms: 0.76541
+  duration_ms: 0.847616
   type: 'test'
   ...
 # Subtest: bounded planning
-ok 15 - bounded planning
+ok 20 - bounded planning
   ---
-  duration_ms: 0.33855
+  duration_ms: 0.592572
   type: 'test'
   ...
 # Subtest: research deduplication and citation audit
-ok 16 - research deduplication and citation audit
+ok 21 - research deduplication and citation audit
   ---
-  duration_ms: 2.189133
+  duration_ms: 2.271789
   type: 'test'
   ...
-1..16
-# tests 16
+1..21
+# tests 21
 # suites 0
-# pass 16
+# pass 21
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 317.180037
+# duration_ms 1162.271027
 OK literal source passage and exact label order accepted; fabricated or reordered labels rejected
 OK audit can restore missing citations with literal evidence
 OK missing items and incorrect labels cannot receive a complete result
@@ -135,7 +164,7 @@ Academic audit attempt: nvidia/nemotron-3-ultra-550b-a55b topic: T1 status: 503 
 Academic audit attempt: moonshotai/kimi-k3.1-pro topic: T1 status: 503 error: Error 503
 Academic audit summary: {"topics":1,"sources":1,"approvedSources":1,"approvedOccurrences":3,"issueCount":0,"reviewUnavailable":false,"complete":true,"selfReviewed":["T1"],"preflightMatched":1}
 Academic topic diagnostics: [{"id":"T1","sourceCount":1,"sectionLines":3,"frameworkRows":3,"extracted":1,"reviewed":true,"approvedOccurrences":3}]
-Chat timing: {"retrievalMs":2,"preflightMs":0,"generationMs":1,"auditMs":1,"fast":false,"totalMs":8,"ttft":7,"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","success":true}
+Chat timing: {"retrievalMs":5,"preflightMs":0,"generationMs":0,"auditMs":2,"fast":false,"totalMs":15,"ttft":13,"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","success":true}
 OK full mocked streaming handler, citations, and honest self-review disclosure
 Local checks completed. Providers, database, and network were simulated; no live deployment or accuracy benchmark was performed.
 OK numbered ISTQB framework does not count repeated labels in an unnumbered comparison table
@@ -180,19 +209,19 @@ OK strict exclusions are not broadened: no headings can still allow a table
 Model request: {"requested":"gemini-4-hydrogen","selection":"gemini-4-hydrogen","manual":true,"mode":"auto"}
 Model routing: {"requested":"gemini-4-hydrogen","manual":true,"primary":"gemini-4-hydrogen","candidates":["gemini-4-hydrogen"]}
 Model answered: {"requested":"gemini-4-hydrogen","actual":"gemini-4-hydrogen"}
-Chat timing: {"generationMs":0,"fast":true,"totalMs":0,"ttft":0,"model":"gemini-4-hydrogen","success":true}
+Chat timing: {"generationMs":1,"fast":true,"totalMs":1,"ttft":1,"model":"gemini-4-hydrogen","success":true}
 OK full mocked manual Gemini quick request uses one streamed Gemini call and zero searches
 Model request: {"requested":"auto","selection":"auto","manual":false,"mode":"auto"}
 Model routing: {"requested":"auto","manual":false,"primary":"nvidia/nemotron-3.5-super-vl-120b-a12b","candidates":["nvidia/nemotron-3.5-super-vl-120b-a12b","gemini-4-hydrogen","nvidia/nemotron-3-ultra-550b-a55b","moonshotai/kimi-k3.1-pro"]}
 Model answered: {"requested":"auto","actual":"nvidia/nemotron-3.5-super-vl-120b-a12b"}
-Chat timing: {"generationMs":0,"fast":true,"totalMs":0,"ttft":0,"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","success":true}
+Chat timing: {"generationMs":0,"fast":true,"totalMs":1,"ttft":1,"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","success":true}
 OK full mocked Auto quick request uses one NVIDIA call and no classifier/search
 OK unknown model is rejected explicitly
 Model request: {"requested":"gemini-4-hydrogen","selection":"gemini-4-hydrogen","manual":true,"mode":"auto"}
 Model routing: {"requested":"gemini-4-hydrogen","manual":true,"primary":"gemini-4-hydrogen","candidates":["gemini-4-hydrogen"]}
 Model failure: {"model":"gemini-4-hydrogen","status":503,"kind":"Error","timedOut":false}
 Chat failure: {"status":null,"kind":"Error","model":null}
-Chat timing: {"fast":true,"totalMs":0,"ttft":null,"model":"unavailable","success":false}
+Chat timing: {"fast":true,"totalMs":1,"ttft":null,"model":"unavailable","success":false}
 OK full handler manual Gemini failure never substitutes NVIDIA
 Model request: {"requested":"auto","selection":"auto","manual":false,"mode":"auto"}
 Model routing: {"requested":"auto","manual":false,"primary":"nvidia/nemotron-3.5-super-vl-120b-a12b","candidates":["nvidia/nemotron-3.5-super-vl-120b-a12b","gemini-4-hydrogen","nvidia/nemotron-3-ultra-550b-a55b","moonshotai/kimi-k3.1-pro"]}
@@ -207,25 +236,99 @@ OK fast multipart routing, seed, exact prompt, reference, and JSON image decodin
 OK high multipart routing, seed, exact prompt, reference, and JSON image decoding
 OK studio multipart routing, seed, exact prompt, reference, and JSON image decoding
 OK reject truncated image header
-Image provider HTTP: 429
+Image provider rejection: {"status":429,"codes":[],"category":"quota","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0}
 OK quota failure is explicit and does not silently downgrade or bill retries
 OK full temporary image handler: validated reference, selected Studio, output event, no LLM or web calls
 Image request failed: Attach a photo using +, or tap Edit on a generated image, then describe the change.
 OK full image handler rejects missing edit reference without provider call
 Image request failed: Image prompt requests unsupported dimensions. Choose 256–1920 pixels on each side.
 OK full image handler rejects unavailable resolution before charging quota
---- Offline browser validation ---
-PASS layout 320x568, composer 92px, settings bounds, model and temporary-memory state
-PASS layout 390x844, composer 98px, settings bounds, model and temporary-memory state
+Image provider rejection: {"status":400,"codes":["5006"],"category":"dimensions","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK reported motorcycle prompt, explicit dimensions rejection retries once using same high-quality model
+Image provider rejection: {"status":400,"codes":["5006"],"category":"dimensions","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK explicitly requested resolution never silently reduced
+Image provider rejection: {"status":400,"codes":["5007"],"category":"model","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK structured provider error 5007 / 400 classified without blind retry or raw details
+Image provider rejection: {"status":400,"codes":["3003"],"category":"format","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK structured provider error 3003 / 400 classified without blind retry or raw details
+Image provider rejection: {"status":429,"codes":["3036"],"category":"quota","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK structured provider error 3036 / 429 classified without blind retry or raw details
+Image provider rejection: {"status":429,"codes":["3040"],"category":"capacity","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK structured provider error 3040 / 429 classified without blind retry or raw details
+Image provider rejection: {"status":403,"codes":["5035"],"category":"plan","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK structured provider error 5035 / 403 classified without blind retry or raw details
+Image provider rejection: {"status":400,"codes":["5006"],"category":"policy","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK structured provider error 5006 / 400 classified without blind retry or raw details
+Image provider rejection: {"status":400,"codes":["5006"],"category":"input","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK structured provider error 5006 / 400 classified without blind retry or raw details
+Image provider rejection: {"status":400,"codes":[],"category":"input","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0}
+OK non-JSON HTTP 400 remains actionable
+Image provider rejection: {"status":200,"codes":["3036"],"category":"quota","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0}
+OK HTTP 200 with success:false is classified correctly
+Image provider rejection: {"status":400,"codes":["5007"],"category":"model","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
+Image request failed: Cloudflare does not have the selected image model available. Select a different image quality. (HTTP 400, Cloudflare code 5007).
+OK full request returns actionable error code and closes stream without calling text models
+Image provider rejection: {"status":400,"codes":["5006"],"category":"dimensions","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":256,"referenceCount":0,"ray":"1234567890abc-TEST"}
+OK automatic resize does not distort extreme aspect ratios
+OK rewrite and translation tasks do not trigger web calls because of words in supplied text
+OK image scene clock times and explicit aspect ratios are distinct; seed bounds are enforced
+OK explicit list, sentence and table-row counts are validated without counting headers or code
+
+=== Offline Chromium ===
+PASS layout 320x568, composer 92px, long model label, growing input, settings bounds, model and temporary-memory state
+PASS layout 390x844, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
 PASS simulated microphone start, transcript, stop
 PASS form submission, selected Gemini, temporary privacy, SSE, answer model label
+PASS icon-only copy feedback, accessible labels and read-aloud start/stop (simulated clipboard and speech)
 PASS chat content and composer use the same horizontal rail
 PASS web request routing from UI (mock endpoint)
 PASS selected image quality transmitted and actual image dimensions shown
 PASS image generation display, edit attachment, second image (simulated provider)
-PASS layout 430x932, composer 98px, settings bounds, model and temporary-memory state
-PASS layout 390x390, composer 98px, settings bounds, model and temporary-memory state
-PASS layout 768x1024, composer 98px, settings bounds, model and temporary-memory state
-PASS layout 1024x768, composer 98px, settings bounds, model and temporary-memory state
-PASS layout 1440x900, composer 98px, settings bounds, model and temporary-memory state
+PASS icon-only image controls and byte-exact PNG download
+PASS compact document controls, preview and actual Markdown download
+PASS concurrent lazy library loading shares one request and retries after failure (simulated script events)
+PASS CRLF SSE split across byte chunks with Unicode and completion
+PASS interrupted temporary chat reports incomplete stream without silently losing partial text
+PASS initial HTTP failure restores composer and draft
+PASS layout 430x932, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
+PASS layout 390x390, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
+PASS layout 768x1024, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
+PASS layout 1024x768, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
+PASS layout 1440x900, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
 Offline browser checks complete. API, storage and speech simulated; CDNs not loaded. No real provider calls.
+
+=== Syntax ===
+PASS syntax api/artifacts.js
+PASS syntax api/chat.js
+PASS syntax api/chats.js
+PASS syntax api/jobs.js
+PASS syntax api/quality.mjs
+PASS syntax api/visuals.js
+PASS syntax api/workspace.js
+PASS syntax lib/models.mjs
+PASS syntax lib/providers.mjs
+PASS syntax lib/research.mjs
+PASS syntax lib/semantic.mjs
+PASS syntax lib/workspace.mjs
+PASS syntax public/app.js
+PASS syntax public/assets.js
+PASS syntax public/attach.js
+PASS syntax public/browser-quality.js
+PASS syntax public/deck.js
+PASS syntax public/design.js
+PASS syntax public/docs.js
+PASS syntax public/reference.js
+PASS syntax public/stream.js
+PASS syntax public/sw.js
+PASS syntax public/workspace.js
+PASS syntax tests/benchmark.mjs
+PASS syntax tests/kimi-smoke.mjs
+PASS syntax tests/kimi.test.mjs
+PASS syntax tests/release-integration.test.mjs
+PASS syntax tests/release-regression.mjs
+PASS syntax tests/router.test.mjs
+PASS syntax tests/stream.test.mjs
+PASS syntax tests/workspace.test.mjs
+PASS inline script 12
+PASS inline script 13
+PASS inline script 14

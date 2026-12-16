@@ -74,8 +74,11 @@ function refresh(chat) {
   if (!chat?.messages || !chat.synced || chat.dirty) return;
   later(async () => {
     const messages = await api('GET', chat.id);
-    const text = all => JSON.stringify(all.map(m => [m.role, m.content,m.model||null]));
-    if (chat.dirty || running?.chat === chat || !messages.length || messages.length < chat.messages.length || text(messages) === text(chat.messages)) return;
+    if (chat.dirty || running?.chat === chat || !messages.length || !chat.messages || messages.length < chat.messages.length) return;
+    if (messages.length===chat.messages.length && messages.every((m,i)=>{
+      const local=chat.messages[i];
+      return local.role===m.role && local.content===m.content && (local.model||null)===(m.model||null);
+    })) return;
     chat.messages = messages;
     cache();
     if (current === chat) { current = null; show(chat); }
@@ -144,20 +147,23 @@ function copyButton(label,text){
   b.onclick=async()=>{clearTimeout(timer);try{await copyText(text);setAction(b,'check','Copied');announce('Copied to clipboard');}catch{setAction(b,'error','Copy failed');announce('Could not copy');}timer=setTimeout(()=>setAction(b,'copy',label),1400);};
   return b;
 }
+const readerControl=NemotronSpeech.reader();
 let reading=null;
-function stopReading(){const previous=reading;reading=null;if(previous){setAction(previous.button,'speak','Read aloud');previous.button.setAttribute('aria-pressed','false');try{window.speechSynthesis.cancel();}catch{}}}
-function readButton(text){
+function stopReading(){readerControl.stop();}
+function readButton(getText){
   const b=actionButton('speak','Read aloud');b.setAttribute('aria-pressed','false');
   b.onclick=()=>{
-    if(reading?.button===b){stopReading();return;}stopReading();
+    if(reading===b){stopReading();return;}
+    stopReading();
     if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){announce('Read aloud is unavailable in this browser');return;}
-    const spoken=text.replace(/\[\[DOC\d+\]\]/g,'').trim();if(!spoken)return;
-    const u=new SpeechSynthesisUtterance(spoken.slice(0,15000));u.lang=navigator.language;
-    const session={button:b,utterance:u};reading=session;setAction(b,'stop','Stop reading');b.setAttribute('aria-pressed','true');
-    const finish=()=>{if(reading===session){reading=null;setAction(b,'speak','Read aloud');b.setAttribute('aria-pressed','false');}};
-    u.onend=finish;u.onerror=()=>{if(reading===session){finish();announce('Read aloud stopped');}};
-    try{window.speechSynthesis.speak(u);}catch{finish();announce('Could not start read aloud');}
-  };return b;
+    const spoken=getText().replace(/\[\[DOC\d+\]\]/g,'').trim();if(!spoken)return;
+    reading=b;setAction(b,'stop','Stop reading');b.setAttribute('aria-pressed','true');
+    readerControl.start(spoken,failed=>{
+      reading=null;setAction(b,'speak','Read aloud');b.setAttribute('aria-pressed','false');
+      if(failed)announce('Read aloud stopped');
+    });
+  };
+  return b;
 }
 function render(el, md, done) {
   const stick = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
@@ -178,7 +184,7 @@ function render(el, md, done) {
   });
   if (done){
     const tools=make('div','nd-response-actions');tools.setAttribute('role','group');tools.setAttribute('aria-label','Answer actions');
-    tools.append(copyButton('Copy answer',shown.replace(/\[\[DOC\d+\]\]/g,'').trim()||md),readButton(el.innerText||shown));
+    tools.append(copyButton('Copy answer',shown.replace(/\[\[DOC\d+\]\]/g,'').trim()||md),readButton(()=>{const copy=el.cloneNode(true);copy.querySelectorAll('button,.nd-response-actions,.note,.nd-doc-actions').forEach(node=>node.remove());return [...copy.children].map(node=>node.textContent).join('\n')||shown;}));
     if(el.dataset.metric){const rating=actionButton('star','Rate answer');rating.onclick=async()=>{try{await Workspace.rate(el.dataset.metric);}catch{announce('Could not save rating');}};tools.append(rating);}
     if(el.dataset.model)tools.append(make('span','nd-model-meta','Model: '+el.dataset.model));
     el.append(tools);
@@ -348,7 +354,7 @@ async function ask(text, items = []) {
     const res = await fetch('/api/chat', {
       method: 'POST', signal: request.signal,
       headers: Workspace.headers(owner),
-      body: JSON.stringify({ ...settings, older:!imageOnly&&chat.messages.length>19?chat.messages.slice(-39,-19).map(m=>m.role+': '+m.content.slice(0,900)).join('\n'):'', save: chat.temporary?undefined:{ id: chat.id, position: chat.messages.indexOf(question), question: question.content }, messages: payload(imageOnly?[question]:chat.messages.slice(-19)) })
+      body: JSON.stringify({ ...settings, older:!imageOnly&&chat.messages.length>19?chat.messages.slice(-39,-19).map(m=>m.role+': '+(/^\s*\[\[ND_(?:TEMP_)?IMAGE:/.test(m.content)?'[Generated image]':m.content.slice(0,900))).join('\n'):'', save: chat.temporary?undefined:{ id: chat.id, position: chat.messages.indexOf(question), question: question.content }, messages: payload(imageOnly?[question]:chat.messages.slice(-19)) })
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
     started = true;
@@ -365,7 +371,7 @@ async function ask(text, items = []) {
         if(v.notes){question.notes=v.notes;cache();}
         if(v.status&&bot.classList.contains('thinking')&&bot.textContent!==v.status)bot.textContent=v.status;
         if(v.error)problem=v.error;
-        if(v.warning)warning=v.warning;
+        if(v.warning)warning=[warning,v.warning].filter(Boolean).join(' ');
         return;
       }
       answer+=v;
@@ -446,7 +452,7 @@ const fit = () => {
   document.documentElement.style.setProperty('--app', visualViewport.height + 'px');
   scrollTo(0, 0);
 };
-visualViewport?.addEventListener('resize', fit);
+window.visualViewport?.addEventListener('resize', fit);
 
 body.classList.toggle('drawer', !narrow.matches);
 show(null);

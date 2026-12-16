@@ -13,7 +13,7 @@ def link(m):
 def script(m):
  src=m[1];p=root/src.split('?')[0].lstrip('/')
  return '<script>'+p.read_text().replace('</script>','<\\/script>')+'</script>' if p.is_file() else ''
-html=re.sub(r'<link\b[^>]*>',link,html);html=re.sub(r'<script src="([^"]+)"></script>',script,html)
+html=re.sub(r'<link\b[^>]*>',link,html);html=re.sub(r'<script(?: defer)? src="([^"]+)"></script>',script,html)
 # Offline harness: simulated providers and isolated storage; no external network or secrets.
 harness='''<script>
 const ndStorage=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear()}};

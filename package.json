@@ -7,7 +7,9 @@
     "dev": "npx vercel dev",
     "dev:vercel": "vercel dev",
     "build": "echo 'No build step required'",
-    "test": "node --test tests/*.test.mjs && node tests/release-regression.mjs"
+    "test": "node --test tests/*.test.mjs && node tests/release-regression.mjs",
+    "verify": "node tests/verify-source.mjs && npm test",
+    "bench:routing": "node tests/routing-benchmark.mjs"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.0",

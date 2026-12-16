@@ -1,39 +1,34 @@
-# Nemotron Desk V7.2 — polished adaptive release
+# Nemotron Desk V7.3
 
-A full source overlay of V7.1 plus the V7.1.1 image error-handling fix. The existing model IDs, credentials, database schema and package dependencies are unchanged. No environment variables are included. This release is locally validated, not a guarantee of live accuracy, provider availability, image quality or perfect instruction adherence.
+This is a full source overlay for V7.2. Extract it directly into the folder containing your package.json. See UPGRADE.md for the Windows steps. The application keeps the existing model identifiers, database schema, environment variables, dependency versions and compact interface.
 
-## Install on Windows
+## Answers and model selection
 
-Extract the archive into your existing `C:\Users\sujan\OneDrive\Desktop\nemotron-vercel` directory (the folder containing package.json). Replace existing files; keep your local `.env`, Git repository and dependencies. If your local branch is behind GitHub, first back up local changes and synchronise cleanly using `git pull --ff-only origin main` before extracting. Never force push.
+- Manual text selection now applies to research planning, evidence checks, drafting and correction. A provider failure leaves the selected model unchanged. Auto may switch before the answer begins. Maximum intelligence still allows multiple providers to see the supplied context and may consume more quota.
+- Image generation and editing use the separate image service. A text-only selection can still use a vision helper to describe an attached photo. Background jobs and the comparison workspace have their own model settings.
+- Ordinary questions can stream immediately with a single model call. The router now parses question boundaries once and avoids re-scanning the unmatched end of a long prompt. Server and browser code share the image request classifier.
+- A missing final provider event marks a reply as incomplete. An empty or failed response cannot silently mix two answers. Output warnings stay separate from copyable text for strict output tasks.
+- Manual requests with older context use a clipped history excerpt instead of a separate model call. Messages outside the current context can lose detail. Include any essential constraints in the latest message.
 
-Run each line separately in PowerShell:
+## Course material
 
-```powershell
-git status
-git add api lib public db sandbox tests package.json package-lock.json vercel.json RELEASE.md UPGRADE.md VALIDATION.log
-git commit -m "Release V7.2 polished interface and adaptive reliability"
-git push origin main
-```
+Paste a syllabus with each unit heading on its own line. Try “Explain Unit I and II in detail” or “Check whether my notes are correct for Units I and II.” You can also attach the course outline or refer to one in recent chat history.
 
-No new npm packages are required. If dependencies are missing, use `npm ci`. To reproduce local Node and regression checks, run `npm test`. The optional offline Chromium fixture is `python tests/browser-offline.py` (requires Playwright, Pillow and Chromium; set CHROMIUM_PATH if necessary). Check Vercel's deployment status. Use Auto for everyday chat, a named model for strict final-model selection, and Maximum intelligence for deliberate collaboration. Web enabled permits search, not mandatory search on every request.
+- The app distinguishes teaching from checking an existing answer. It handles numbered units, Roman numerals, ranges, selected follow-ups, short answers and common exclusions. It flags requested units absent from the supplied outline.
+- Detailed requests include topic and depth checks. Programming questions receive additional guidance on asymptotic bounds, case analysis, recurrence versus sequence generation, C types, pointers and input validation. Topic checks use heuristics. A keyword match cannot establish correctness.
+- With a recognized syllabus the default is to work from supplied material. Ask for citations or web search when you want external checking and enable Web. Attached files stay out of search queries. For pasted outlines, requested unit labels may be sent to search when references are requested. A syllabus specifies scope and does not prove factual claims.
+- A detailed teaching request can use one review, one correction and one recheck within a time limit. The original answer is retained when a revision introduces detected gaps or its recheck fails. This can take longer and use more tokens. Instant mode skips this extra teaching review. Exact formatting, research and file generation use their own checks.
 
-## What's new
+## Interface and images
 
-- A compact two-row composer, consistent content rail, icon-only copy/read/edit/rate/pin/delete/image and document actions. Every icon has an accessible name and tooltip. Copy shows a checkmark, and read-aloud can be stopped from its icon. Starting the microphone stops read-aloud. Model identity remains visible.
-- Mobile and desktop layout tests include 320–1440px viewports, short keyboard-like height, longest model label, growing input and toolbar bounds. Image cards follow new output when the reader is already at the bottom; the user can scroll up without being forcibly returned.
-- SSE parsing supports arbitrary UTF-8 byte chunks, CRLF, LF, bare CR, comments and multiline data. Events are size bounded. Large image markers aren't repeatedly parsed as Markdown. Rendering is throttled and detached chat messages are not repeatedly repainted. An incomplete stream does not masquerade as a completed reply; initial request failures restore the draft.
-- Temporary chats no longer wait on unrelated chat-storage tasks. Stale shorter sync responses no longer overwrite a longer local conversation. Actual model metadata participates in refresh comparison.
-- Direct rewrite, translation and proofread requests skip automatic web/academic overhead unless research is explicitly requested. Manual model lock and Auto fallback are retained. The first-token clock starts after vision preparation; an idle-response guard continues to protect against stalled streams. Provider early-stop conditions are labelled incomplete. A model that has timed out during the same request is deprioritized for automatic routing.
-- Existing academic evidence-first pipeline, primary-source hints, mathematical checks and format repair are retained. Explicit single-task contracts now include list-item counts, sentence counts and Markdown table body-row/comparison-parameter counts in addition to previous word/paragraph/exclusion checks. These are bounded heuristics, not general guarantees of semantic compliance.
-- Image Studio retains FLUX High (Klein 9B), Fast (Klein 4B) and Studio (Dev) quality levels, original prompt and reference-editing flow. V7.1.1 structured provider errors and bounded compatible-size recovery are retained. Explicit sizes are never silently reduced. Scene clock times are distinguished from aspect ratios where the wording indicates time; seed bounds are validated. Image downloads preserve original bytes.
-- File reader, quality checker and exporter share one in-flight CDN library load, with a retry path after failures. Document Preview/Download/Quality Check share a per-card export build, and PDF preview releases its PDF document. Existing Markdown/PDF/Word/Excel/PPTX support remains. Native Office fidelity is not guaranteed.
+- The layout and icon controls are retained. Optional Markdown libraries no longer block the local composer scripts. The client uses plain text if those libraries are unavailable. Conversation refresh avoids serializing both message histories to compare them.
+- Read Aloud queues short sections of the answer on demand, including text after 15,000 characters. Stop cancels pending work. Speech, clipboard and microphone support depend on the device and browser.
+- The image tool recognizes additional natural prompts and keeps common coding, table and transcription requests in chat. Use the image button to make the intent explicit. For a precise edit, attach a reference or use Edit on a generated image.
+- High remains the default. Fast and Studio are optional. Explicit sizes must be within 256–1920 pixels on each axis. The output model may reject additional combinations. Wide and tall compositions preserve their ratio within the supported range. Reference sizes are limited to 511 pixels per side. A partial image response is rejected when a missing file ending is detected.
+- The same image model can retry once at a compatible automatic size after an explicit size rejection. Requested dimensions are never silently reduced by the app. Native 4K, exact lettering, subject identity and composition are not guaranteed.
 
-## Validation executed
+## What was checked
 
-See `VALIDATION.log` for raw output from the final source snapshot. 21 Node tests passed, 75 `OK` regression-check lines passed, 20 offline Chromium `PASS` lines passed (7 viewport sizes), and 34 JavaScript/inline-script syntax checks passed. These counts include overlapping coverage; they are not 150 independent live benchmarks. Real local exports checked include a three-slide PPTX package, Markdown download and byte-exact synthetic PNG download. Provider, storage, speech, clipboard and CDN load events in the relevant tests were simulated. The previous release's test fixtures are preserved, with new regression tests for routing, streaming, image parameters and strict formats.
+See VALIDATION.log for the local results. Run npm run verify for source checks and the offline suite. Run npm run bench:routing for the local routing microbenchmark. These commands do not need provider keys. The optional Python browser suite needs Playwright, Pillow and an installed Chromium browser. Live smoke and benchmark scripts can use provider credits and are separate.
 
-## Remaining limitations
-
-No live NVIDIA, Gemini, Tavily, Cloudflare, production PostgreSQL or Vercel calls were made. Provider model IDs and options are inherited from the existing project; live access and quota must be confirmed on the deployment. Real Safari microphone/speech, CDN loading, full PDF/DOCX/XLSX exports, production load, accessibility on real devices, job leasing, sandbox and security penetration testing were not independently certified. Actual image synthesis was not measured, and exact subject identity, visual composition or lettering cannot be guaranteed. There is no native 4K generation. Existing reference-image limits, image quota, and 270-second chat request deadline remain. Studio may cost more credits. There is no silent fallback to a different image-quality model.
-
-The original project archive contained `.env` and Git history. Neither is included. Rotate any credentials exposed in that archive and keep them out of source control. Retain your deployment access secret and database backup. Existing optional settings remain supported, including GEMINI_API_KEY or GOOGLE_API_KEY, NVIDIA_API_KEY, TAVILY_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, DATABASE_URL or POSTGRES_URL and APP_ALLOWED_ORIGIN.
+The release tests simulate model APIs, image responses, database access, search and browser services. The test suite also opens a real server-generated PowerPoint package and inspects its slides. Local CPU timing excludes provider processing and network time. The browser layout suite could not run in this environment. The release has no fresh live provider, Vercel, database, visual layout or physical-device certification. Verify a staging deployment before relying on it.

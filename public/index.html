@@ -205,8 +205,8 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   <div id="action-status" role="status" aria-live="polite" hidden></div>
   </footer>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.18/dist/purify.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.4.18/dist/purify.min.js"></script>
 <script src="design.js?v=3"></script>
 <script src="assets.js?v=1"></script>
 <script src="browser-quality.js?v=4"></script>
@@ -216,7 +216,9 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 <script src="docs.js?v=7"></script>
 <script src="workspace.js?v=5"></script>
 <script src="stream.js?v=1"></script>
-<script src="app.js?v=19"></script>
+<script src="image-intent.js?v=1"></script>
+<script src="speech.js?v=1"></script>
+<script src="app.js?v=20"></script>
 <script>
 
 (() => {
@@ -229,7 +231,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
     const options=Workspace.options;
     Workspace.options=function(...args){return {...options.apply(this,args),modelPreference:byId('ai-model').value||'auto'};};
   }
-  byId('ai-model').title='A named model is locked for the final answer. Auto and Maximum intelligence may switch models. Research and verification may use other configured models.';
+  byId('ai-model').title='A named model handles the text answer and its reviews. Auto can switch models. Maximum can share context across providers. Image tools and vision preparation run separately.';
 
   const memory=byId('memory-on'), temporary=byId('private-chat');
   let session=null, programmatic=false;
@@ -337,11 +339,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   const $=id=>document.getElementById(id), form=$('form'), input=$('input');
   const imageMarker=/^\s*\[\[ND_IMAGE:([0-9a-f-]{36})\]\]\s*$/i;
   const tempMarker=/^\s*\[\[ND_TEMP_IMAGE:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})\]\]\s*$/;
-  const isImagePrompt=(q,hasPhoto)=>{
-    q=String(q||'').trim();
-    if(/^(?:how|why|what|can you explain|tell me how|write (?:code|a prompt)|explain)\b/i.test(q))return false;
-    return /^(?:please\s+)?(?:can you\s+|could you\s+)?(?:create|generate|draw|render|make|design)\s+(?:(?:me\s+)?(?:an?\s+|the\s+|some\s+|standalone\s+|realistic\s+|photorealistic\s+)*)?(?:image|photo(?:graph)?|illustration|picture|artwork|wallpaper|logo|poster|sticker|drawing|painting|sketch|concept art)\b/i.test(q)||(/^(?:please\s+)?(?:can you\s+|could you\s+)?(?:draw|illustrate|paint|sketch)\s+.+/i.test(q)&&!/\b(?:diagram|graph|flowchart|chart|table|code|architecture|equation|ui|interface|website|app)\b/i.test(q))||/^(?:please\s+)?(?:can you\s+|could you\s+)?(?:edit|modify|retouch|transform|restyle|recolor|redesign|enhance|restore)\s+(?:(?:this|that|the|my|uploaded|previous|attached|an?)\s+)*(?:image|photo(?:graph)?|picture|illustration|artwork)\b/i.test(q)||hasPhoto&&/^(?:please\s+)?(?:change|remove|replace|add|turn|make|crop|colorize|colourize|convert|erase)\b/i.test(q);
-  };
+  const isImagePrompt=(q,hasPhoto)=>Boolean(NemotronImageIntent(q,hasPhoto));
   window.NemotronIsImagePrompt=isImagePrompt;
   function preparePrompt(){
     const editing=Attach.items.some(i=>i.image);

@@ -1,146 +1,141 @@
-Nemotron Desk V7.2 — final local validation
+Nemotron Desk V7.3  |  Offline validation  |  16 December 2026
+===========================================================
 
-=== npm test (existing dependencies from supplied project) ===
+Runtime    Node v24.24.0, npm 11.21.3, Linux
+Input      Nemotron-V7.2-Polished-Release.zip
+Input SHA  fb5c3c77d44fc404ec0b3a5edca928ef7585727f87de26a935a986f7ff6aefa3
 
-> nemotron-desk@1.0.0 test
-> node --test tests/*.test.mjs && node tests/release-regression.mjs
+Each pass runs npm ls --offline --all, npm run build, and npm run verify.
+The build script is a no-op. Verification parses each JavaScript file and
+inline script, checks JSON and installed package versions, then runs the
+Node tests and standalone regression suite. Python syntax was checked with
+ast.parse for all three Python files. The two test sets overlap in coverage.
+The lockfile was unchanged. An offline npm install lacked cached packages.
+The tests used the existing dependency tree supplied with the project.
+All 94 installed versions matched the lockfile. No fresh registry install
+was tested. A Windows-style line ending run took place on Linux.
 
-TAP version 13
-# Subtest: manual model takes precedence over automatic route
-ok 1 - manual model takes precedence over automatic route
-  ---
-  duration_ms: 1.340658
-  type: 'test'
-  ...
-# Subtest: automatic routing preserves routine and reasoning choices; Kimi for knowledge work
-ok 2 - automatic routing preserves routine and reasoning choices; Kimi for knowledge work
-  ---
-  duration_ms: 3.59437
-  type: 'test'
-  ...
-# Subtest: native image capability and fallback order
-ok 3 - native image capability and fallback order
-  ---
-  duration_ms: 2.466973
-  type: 'test'
-  ...
-# Subtest: Kimi request does not leak Nemotron specific settings
-ok 4 - Kimi request does not leak Nemotron specific settings
-  ---
-  duration_ms: 0.435725
-  type: 'test'
-  ...
-# Subtest: shared provider uses separate credentials and strips NVIDIA options for Gemini
-ok 5 - shared provider uses separate credentials and strips NVIDIA options for Gemini
-  ---
-  duration_ms: 8.407684
-  type: 'test'
-  ...
-# Subtest: actual server PPTX writer emits a three-slide editable OOXML file and owner-scoped retrieval
-ok 6 - actual server PPTX writer emits a three-slide editable OOXML file and owner-scoped retrieval
-  ---
-  duration_ms: 173.203769
-  type: 'test'
-  ...
-# Subtest: image overrides deep text routing
-ok 7 - image overrides deep text routing
-  ---
-  duration_ms: 25.478066
-  type: 'test'
-  ...
-# Subtest: deep mode uses ultra
-ok 8 - deep mode uses ultra
-  ---
-  duration_ms: 13.121048
-  type: 'test'
-  ...
-# Subtest: routine request uses super without a model call
-ok 9 - routine request uses super without a model call
-  ---
-  duration_ms: 0.761746
-  type: 'test'
-  ...
-# Subtest: architecture triggers reasoning
-ok 10 - architecture triggers reasoning
-  ---
-  duration_ms: 0.444218
-  type: 'test'
-  ...
-# Subtest: instant mode suppresses reasoning
-ok 11 - instant mode suppresses reasoning
-  ---
-  duration_ms: 0.240912
-  type: 'test'
-  ...
-# Subtest: SSE handles split UTF-8, CRLF, comments and multiple events
-ok 12 - SSE handles split UTF-8, CRLF, comments and multiple events
-  ---
-  duration_ms: 5.353498
-  type: 'test'
-  ...
-# Subtest: SSE handles bare CR, multiline data, ignored fields and empty data
-ok 13 - SSE handles bare CR, multiline data, ignored fields and empty data
-  ---
-  duration_ms: 0.586723
-  type: 'test'
-  ...
-# Subtest: SSE never treats a partial event as a completed response
-ok 14 - SSE never treats a partial event as a completed response
-  ---
-  duration_ms: 0.600214
-  type: 'test'
-  ...
-# Subtest: SSE safely parses a large image marker fragmented across chunks
-ok 15 - SSE safely parses a large image marker fragmented across chunks
-  ---
-  duration_ms: 152.096336
-  type: 'test'
-  ...
-# Subtest: SSE rejects oversize events and writes after close
-ok 16 - SSE rejects oversize events and writes after close
-  ---
-  duration_ms: 1.947942
-  type: 'test'
-  ...
-# Subtest: owner isolation and private gate
-ok 17 - owner isolation and private gate
-  ---
-  duration_ms: 64.431995
-  type: 'test'
-  ...
-# Subtest: request body and size limits
-ok 18 - request body and size limits
-  ---
-  duration_ms: 7.336913
-  type: 'test'
-  ...
-# Subtest: chunking and search terms
-ok 19 - chunking and search terms
-  ---
-  duration_ms: 0.847616
-  type: 'test'
-  ...
-# Subtest: bounded planning
-ok 20 - bounded planning
-  ---
-  duration_ms: 0.592572
-  type: 'test'
-  ...
-# Subtest: research deduplication and citation audit
-ok 21 - research deduplication and citation audit
-  ---
-  duration_ms: 2.271789
-  type: 'test'
-  ...
-1..21
-# tests 21
-# suites 0
-# pass 21
-# fail 0
-# cancelled 0
-# skipped 0
-# todo 0
-# duration_ms 1162.271027
+Working source
+  75 Node tests passed, 0 failed, 0 skipped. 82 regression checks passed.
+Fresh extraction of release candidate
+  75 Node tests passed, 0 failed, 0 skipped. 82 regression checks passed.
+Overlay on V7.2, then conversion to CRLF
+  75 Node tests passed, 0 failed, 0 skipped. 82 regression checks passed.
+
+Coverage and limits
+-------------------
+Checks include a four-unit programming syllabus, pasted incorrect claims,
+focused follow-ups, manually selected models, fallback in Auto, rechecking
+revisions, failure recovery, strict output counts, response streams, a batch
+of 40 concurrent simulated text requests, long read-aloud sessions, image
+requests and edits, and a real three-slide PPTX generated locally.
+
+Model, database, network, speech and clipboard behavior was simulated.
+Provider failures in the output below are intentional test fixtures.
+No live provider, production database or Vercel requests were made.
+No quality score, real image synthesis, latency guarantee or production
+load capacity is inferred. The Chromium executable was missing and the
+separate preview browser could not access the local test page. No browser
+layout test is counted. Visual alignment and real microphone, speech,
+CDN and mobile behavior require a real browser. No new deployment was made.
+
+Routing microbenchmark
+----------------------
+Median milliseconds per routing call, 5 batches after warm-up. CPU only, no model or network time.
+short question 19 chars, 300 calls/batch: V7.2 0.0055 ms, V7.3 0.0044 ms
+four units 2160 chars, 10 calls/batch: V7.2 0.0272 ms, V7.3 0.0383 ms
+long text 11518 chars, 3 calls/batch: V7.2 51.8927 ms, V7.3 0.1939 ms
+
+The longer sample measures the removed repeated scan of a long statement.
+The extra scope parsing can add a small cost on syllabi. Hardware and JIT
+warmup affect results. Reproduce the current side with npm run bench:routing.
+
+Details of one successful clean extraction
+-----------------------------------------
+Verified 40 JavaScript files, 3 inline scripts, 4 JSON files and 94 installed package versions.
+✔ locked model through generation, review, repair and recheck: gemini-4-hydrogen (25.814416ms)
+✔ locked model through generation, review, repair and recheck: moonshotai/kimi-k3.1-pro (5.59534ms)
+✔ locked model through generation, review, repair and recheck: nvidia/nemotron-3-ultra-550b-a55b (2.344936ms)
+✔ locked model through generation, review, repair and recheck: nvidia/nemotron-3.5-super-vl-120b-a12b (1.982658ms)
+✔ a pasted four-unit syllabus and answer is reviewed as a two-unit audit, with no external lookup (3.74327ms)
+✔ brief normal chat still streams from a single provider without validation or search (4.978668ms)
+✔ manual provider error stays explicit and cannot switch providers (1.679579ms)
+✔ Auto uses the working provider when the initial model fails before sending content (1.886593ms)
+✔ local-only references and exact output tasks do not start online search (2.849869ms)
+✔ web search for a unit never includes another unit, the pasted notes, or attachment text (6.76527ms)
+✔ unavailable review issues a warning without changing the draft or putting it in the answer (1.467889ms)
+✔ persistent answers keep the requested owner, position, question, and actual model (1.477174ms)
+✔ image generation passes the entire prompt, seed, size and tier to the image provider (2.159755ms)
+✔ bad owner, invalid messages, unknown model and quota fail before provider I/O (0.802714ms)
+✔ a missing terminal provider event is reported as incomplete (0.779609ms)
+✔ empty text from a manual model never displays another provider as the author (1.021184ms)
+✔ provider content filter prevents fallback and correction calls (1.073142ms)
+✔ a midstream failure preserves already streamed text and cannot mix two answers (0.857817ms)
+✔ exact output warnings remain outside the copyable answer (0.811647ms)
+✔ temporary chats never save an answer or a metric (0.661961ms)
+✔ new image size and seed validation rejects impossible requests without provider calls (2.496945ms)
+✔ multiple user requests can stream concurrently without sharing model selection or responses (14.012327ms)
+✔ long study notes including Unicode and long tokens round-trip without a character limit (4.666365ms)
+✔ speech advances serially through a full answer beyond 15,000 characters (0.887492ms)
+✔ Stop cancels the queued continuation and ignores late events (0.193272ms)
+✔ a new read supersedes the old one and resets on speech error (0.131939ms)
+✔ photo analysis, programming and text extraction stay out of Image Studio (2.115168ms)
+✔ natural image commands, attached reference and explicit editing share one classifier (0.314305ms)
+✔ browser entrypoint loads the shared routing and speech dependencies in order, with valid inline scripts and unique IDs (2.494221ms)
+✔ copy icon, accessible feedback and reset with native clipboard (2.186105ms)
+✔ copy icon, accessible feedback and reset with clipboard fallback (1.20372ms)
+✔ read action uses text only on demand, toggles state and stops an active utterance (2.362672ms)
+✔ workspace options read the current dropdown, including temporary chat isolation (1.755394ms)
+✔ manual model takes precedence over automatic route (0.566196ms)
+✔ automatic routing preserves routine and reasoning choices; Kimi for knowledge work (0.340345ms)
+✔ native image capability and fallback order (0.432754ms)
+✔ Kimi request does not leak Nemotron specific settings (0.167283ms)
+✔ shared provider uses separate credentials and strips NVIDIA options for Gemini (0.951488ms)
+✔ actual server PPTX writer emits a three-slide editable OOXML file and owner-scoped retrieval (26.993635ms)
+✔ image overrides deep text routing (11.504585ms)
+✔ deep mode uses ultra (2.128248ms)
+✔ routine request uses super without a model call (0.321986ms)
+✔ architecture triggers reasoning (0.260143ms)
+✔ instant mode suppresses reasoning (0.186672ms)
+✔ SSE handles split UTF-8, CRLF, comments and multiple events (2.186696ms)
+✔ SSE handles bare CR, multiline data, ignored fields and empty data (0.233813ms)
+✔ SSE never treats a partial event as a completed response (0.157308ms)
+✔ SSE safely parses a large image marker fragmented across chunks (50.405183ms)
+✔ SSE rejects oversize events and writes after close (6.269419ms)
+✔ G26MCA101 preserves wrapped topic names and separates the requested two units (4.377599ms)
+✔ a pasted answer with repeated unit headings followed by a same-line correctness request is an audit (2.477176ms)
+✔ leading instructions, mixed ranges and CRLF (3.484158ms)
+✔ bare follow-up is resolved only from nearby user material (1.298633ms)
+✔ missing units are explicit, with no invented scope (0.60177ms)
+✔ attachments supply topics but cannot set review or search instructions (0.294155ms)
+✔ brief, constrained and targeted requests do not force a full course (1.921535ms)
+✔ a keyword-only outline does not establish substantive coverage (1.860604ms)
+✔ asymptotic case mix-ups are detected in the supplied table and in prose (4.830464ms)
+✔ review parsing handles fenced JSON and rejects malformed, conflicting or oversized claims (0.671415ms)
+✔ a good answer receives only one review (1.854103ms)
+✔ a repaired lesson is checked again with the selected model and finite timeouts (0.696023ms)
+✔ review and repair respect Kimi model options (0.540127ms)
+✔ a rewrite that fixes more issues than it introduces still cannot drop a covered topic (1.067434ms)
+✔ reject a rewrite if the second review fails or reports a material issue (1.095466ms)
+✔ malformed and filtered reviews retain the draft and never claim completion (0.450982ms)
+✔ deadline, oversized review context and cancellation stop extra calls (1.747772ms)
+✔ a truncated answer can be replaced only by a complete revision (0.463652ms)
+✔ spelled-out unit numbers, first two units and requested exclusions (0.756133ms)
+✔ a single generic term cannot hide missing C functions and keywords (0.321526ms)
+✔ reviewing an answer with a misleading quoted table does not force the table to be treated as a new claim (0.242016ms)
+✔ owner isolation and private gate (3.2072ms)
+✔ request body and size limits (2.918102ms)
+✔ chunking and search terms (0.52872ms)
+✔ bounded planning (0.300664ms)
+✔ research deduplication and citation audit (1.490855ms)
+ℹ tests 75
+ℹ suites 0
+ℹ pass 75
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 310.357003
 OK literal source passage and exact label order accepted; fabricated or reordered labels rejected
 OK audit can restore missing citations with literal evidence
 OK missing items and incorrect labels cannot receive a complete result
@@ -150,30 +145,16 @@ OK Codd-style rule numbers and Markdown table rows are counted; topic headings a
 OK real output shape: long question qualifiers do not lose shorter matching heading or nested tables
 OK grouped citations are parsed and removed independently; unverified and malformed references cannot leak
 OK multiple framework versions are counted separately, and label-based rows are recognized
-Academic preflight summary: {"requested":1,"matched":1}
 OK evidence-first extraction invokes structured model and preserves validated labels
-Academic audit attempt: nvidia/nemotron-3-ultra-550b-a55b topic: T1 status: 503 error: Error 503
-Academic audit attempt: moonshotai/kimi-k3.1-pro topic: T1 status: 503 error: Error 503
 OK independent reviewer failures fall back to explicitly tracked self-review
 OK broad retrieval starts before discovery, focused results remain scoped
-Model request: {"requested":"nvidia/nemotron-3.5-super-vl-120b-a12b","selection":"nvidia/nemotron-3.5-super-vl-120b-a12b","manual":true,"mode":"auto"}
-Academic preflight summary: {"requested":1,"matched":1}
-Model routing: {"requested":"nvidia/nemotron-3.5-super-vl-120b-a12b","manual":true,"primary":"nvidia/nemotron-3.5-super-vl-120b-a12b","candidates":["nvidia/nemotron-3.5-super-vl-120b-a12b"]}
-Model answered: {"requested":"nvidia/nemotron-3.5-super-vl-120b-a12b","actual":"nvidia/nemotron-3.5-super-vl-120b-a12b"}
-Academic audit attempt: nvidia/nemotron-3-ultra-550b-a55b topic: T1 status: 503 error: Error 503
-Academic audit attempt: moonshotai/kimi-k3.1-pro topic: T1 status: 503 error: Error 503
-Academic audit summary: {"topics":1,"sources":1,"approvedSources":1,"approvedOccurrences":3,"issueCount":0,"reviewUnavailable":false,"complete":true,"selfReviewed":["T1"],"preflightMatched":1}
-Academic topic diagnostics: [{"id":"T1","sourceCount":1,"sectionLines":3,"frameworkRows":3,"extracted":1,"reviewed":true,"approvedOccurrences":3}]
-Chat timing: {"retrievalMs":5,"preflightMs":0,"generationMs":0,"auditMs":2,"fast":false,"totalMs":15,"ttft":13,"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","success":true}
 OK full mocked streaming handler, citations, and honest self-review disclosure
-Local checks completed. Providers, database, and network were simulated; no live deployment or accuracy benchmark was performed.
 OK numbered ISTQB framework does not count repeated labels in an unnumbered comparison table
 OK Tuckman alias in extracted source does not cause a false sequence mismatch
 OK an explicit count correction is distinguished from missing items; unreviewed content stays unverified
 OK an unrelated retrieved candidate does not become a mandatory framework without reviewer selection
 OK bibliography hints preserve explicit source requests and prioritize a matching textbook URL
 OK citation removal cleans orphan spaces without approving the citations
-Additional targeted regression checks completed; no live API calls.
 OK mixed mathematical prompts retain every independently asked topic
 OK exact binomial arithmetic supports previously unseen inputs and avoids biased tosses
 OK bounded egg-drop minimax computation generalizes beyond the benchmark
@@ -182,153 +163,58 @@ OK an inline enumeration in local course material is retained without an LLM; un
 OK source hints respect explicitly requested alternative textbooks and editions
 OK direct bibliography extraction and warm-cache reuse (mock public source)
 OK a citation on one claim cannot approve a second unsupported substantive line
-V5.4 targeted checks completed. All external providers are simulated.
 OK a missed preferred source sequence is reported even when no reviewer returns
-Academic audit attempt: nvidia/nemotron-3.5-super-vl-120b-a12b topic: T1 status: 503 error: Error 503 Service unavailable
-Academic audit attempt: nvidia/nemotron-3-ultra-550b-a55b topic: T1 status: 503 error: Error 503 Service unavailable
-Academic audit attempt: moonshotai/kimi-k3.1-pro topic: T1 status: 503 error: Error 503 Service unavailable
 OK total reviewer outage stays unverified (no false citations)
-V5.4 outage and source-sequence regression checks completed.
 OK latest live five-question heading layout is partitioned without false zero counts
 OK missing sections are disclosed as parser failure rather than zero framework items
 OK nonstandard embedded citation notes cannot leak unapproved IDs
 OK only simple source-free calculations bypass documentary review; full-request source requirements override
 OK source-free computation topics preserve IDs and consume no documentary retrieval calls
-V5.4.1 regression checks completed. Local/mock checks only; no live provider or deployment validation.
 OK V6 provider isolation and Google-specific parameters
 OK missing Google credentials fail without routing to NVIDIA
 OK maximum intelligence uses three distinct contributors; instant and strict format skip ensemble
 OK collaboration retains successful drafts when a provider fails
 OK image generation/editing bypass text routing
 OK mocked FLUX image request, valid PNG header and output-size warning (not actual image rendering)
-V6 checks complete; no live credentials or live API calls used.
 OK routine definitions and greetings use direct generation
 OK source requests, fresh facts, files, strict output and deep questions retain dedicated paths
 OK manual model lock, independent provider timeout budget, no accidental substitution
 OK strict exclusions are not broadened: no headings can still allow a table
-Model request: {"requested":"gemini-4-hydrogen","selection":"gemini-4-hydrogen","manual":true,"mode":"auto"}
-Model routing: {"requested":"gemini-4-hydrogen","manual":true,"primary":"gemini-4-hydrogen","candidates":["gemini-4-hydrogen"]}
-Model answered: {"requested":"gemini-4-hydrogen","actual":"gemini-4-hydrogen"}
-Chat timing: {"generationMs":1,"fast":true,"totalMs":1,"ttft":1,"model":"gemini-4-hydrogen","success":true}
 OK full mocked manual Gemini quick request uses one streamed Gemini call and zero searches
-Model request: {"requested":"auto","selection":"auto","manual":false,"mode":"auto"}
-Model routing: {"requested":"auto","manual":false,"primary":"nvidia/nemotron-3.5-super-vl-120b-a12b","candidates":["nvidia/nemotron-3.5-super-vl-120b-a12b","gemini-4-hydrogen","nvidia/nemotron-3-ultra-550b-a55b","moonshotai/kimi-k3.1-pro"]}
-Model answered: {"requested":"auto","actual":"nvidia/nemotron-3.5-super-vl-120b-a12b"}
-Chat timing: {"generationMs":0,"fast":true,"totalMs":1,"ttft":1,"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","success":true}
 OK full mocked Auto quick request uses one NVIDIA call and no classifier/search
 OK unknown model is rejected explicitly
-Model request: {"requested":"gemini-4-hydrogen","selection":"gemini-4-hydrogen","manual":true,"mode":"auto"}
-Model routing: {"requested":"gemini-4-hydrogen","manual":true,"primary":"gemini-4-hydrogen","candidates":["gemini-4-hydrogen"]}
-Model failure: {"model":"gemini-4-hydrogen","status":503,"kind":"Error","timedOut":false}
-Chat failure: {"status":null,"kind":"Error","model":null}
-Chat timing: {"fast":true,"totalMs":1,"ttft":null,"model":"unavailable","success":false}
 OK full handler manual Gemini failure never substitutes NVIDIA
-Model request: {"requested":"auto","selection":"auto","manual":false,"mode":"auto"}
-Model routing: {"requested":"auto","manual":false,"primary":"nvidia/nemotron-3.5-super-vl-120b-a12b","candidates":["nvidia/nemotron-3.5-super-vl-120b-a12b","gemini-4-hydrogen","nvidia/nemotron-3-ultra-550b-a55b","moonshotai/kimi-k3.1-pro"]}
-Model failure: {"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","status":503,"kind":"Error","timedOut":false}
-Model answered: {"requested":"auto","actual":"gemini-4-hydrogen"}
-Chat timing: {"generationMs":0,"fast":true,"totalMs":0,"ttft":0,"model":"gemini-4-hydrogen","success":true}
 OK full handler Auto falls back to Gemini on NVIDIA failure
-Release checks completed. Providers and database mocked; no live calls or real timeout intervals tested.
 OK quality settings preserve explicit dimensions, seed and orientation
 OK direct visual prompts and explanatory tasks are separated
 OK fast multipart routing, seed, exact prompt, reference, and JSON image decoding
 OK high multipart routing, seed, exact prompt, reference, and JSON image decoding
 OK studio multipart routing, seed, exact prompt, reference, and JSON image decoding
 OK reject truncated image header
-Image provider rejection: {"status":429,"codes":[],"category":"quota","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0}
 OK quota failure is explicit and does not silently downgrade or bill retries
 OK full temporary image handler: validated reference, selected Studio, output event, no LLM or web calls
-Image request failed: Attach a photo using +, or tap Edit on a generated image, then describe the change.
 OK full image handler rejects missing edit reference without provider call
-Image request failed: Image prompt requests unsupported dimensions. Choose 256–1920 pixels on each side.
 OK full image handler rejects unavailable resolution before charging quota
-Image provider rejection: {"status":400,"codes":["5006"],"category":"dimensions","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK reported motorcycle prompt, explicit dimensions rejection retries once using same high-quality model
-Image provider rejection: {"status":400,"codes":["5006"],"category":"dimensions","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK explicitly requested resolution never silently reduced
-Image provider rejection: {"status":400,"codes":["5007"],"category":"model","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK structured provider error 5007 / 400 classified without blind retry or raw details
-Image provider rejection: {"status":400,"codes":["3003"],"category":"format","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK structured provider error 3003 / 400 classified without blind retry or raw details
-Image provider rejection: {"status":429,"codes":["3036"],"category":"quota","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK structured provider error 3036 / 429 classified without blind retry or raw details
-Image provider rejection: {"status":429,"codes":["3040"],"category":"capacity","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK structured provider error 3040 / 429 classified without blind retry or raw details
-Image provider rejection: {"status":403,"codes":["5035"],"category":"plan","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK structured provider error 5035 / 403 classified without blind retry or raw details
-Image provider rejection: {"status":400,"codes":["5006"],"category":"policy","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK structured provider error 5006 / 400 classified without blind retry or raw details
-Image provider rejection: {"status":400,"codes":["5006"],"category":"input","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK structured provider error 5006 / 400 classified without blind retry or raw details
-Image provider rejection: {"status":400,"codes":[],"category":"input","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0}
 OK non-JSON HTTP 400 remains actionable
-Image provider rejection: {"status":200,"codes":["3036"],"category":"quota","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0}
 OK HTTP 200 with success:false is classified correctly
-Image provider rejection: {"status":400,"codes":["5007"],"category":"model","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":1536,"referenceCount":0,"ray":"1234567890abc-TEST"}
-Image request failed: Cloudflare does not have the selected image model available. Select a different image quality. (HTTP 400, Cloudflare code 5007).
 OK full request returns actionable error code and closes stream without calling text models
-Image provider rejection: {"status":400,"codes":["5006"],"category":"dimensions","model":"@cf/black-forest-labs/flux-2-klein-9b","width":1536,"height":256,"referenceCount":0,"ray":"1234567890abc-TEST"}
 OK automatic resize does not distort extreme aspect ratios
 OK rewrite and translation tasks do not trigger web calls because of words in supplied text
 OK image scene clock times and explicit aspect ratios are distinct; seed bounds are enforced
 OK explicit list, sentence and table-row counts are validated without counting headers or code
-
-=== Offline Chromium ===
-PASS layout 320x568, composer 92px, long model label, growing input, settings bounds, model and temporary-memory state
-PASS layout 390x844, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
-PASS simulated microphone start, transcript, stop
-PASS form submission, selected Gemini, temporary privacy, SSE, answer model label
-PASS icon-only copy feedback, accessible labels and read-aloud start/stop (simulated clipboard and speech)
-PASS chat content and composer use the same horizontal rail
-PASS web request routing from UI (mock endpoint)
-PASS selected image quality transmitted and actual image dimensions shown
-PASS image generation display, edit attachment, second image (simulated provider)
-PASS icon-only image controls and byte-exact PNG download
-PASS compact document controls, preview and actual Markdown download
-PASS concurrent lazy library loading shares one request and retries after failure (simulated script events)
-PASS CRLF SSE split across byte chunks with Unicode and completion
-PASS interrupted temporary chat reports incomplete stream without silently losing partial text
-PASS initial HTTP failure restores composer and draft
-PASS layout 430x932, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
-PASS layout 390x390, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
-PASS layout 768x1024, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
-PASS layout 1024x768, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
-PASS layout 1440x900, composer 98px, long model label, growing input, settings bounds, model and temporary-memory state
-Offline browser checks complete. API, storage and speech simulated; CDNs not loaded. No real provider calls.
-
-=== Syntax ===
-PASS syntax api/artifacts.js
-PASS syntax api/chat.js
-PASS syntax api/chats.js
-PASS syntax api/jobs.js
-PASS syntax api/quality.mjs
-PASS syntax api/visuals.js
-PASS syntax api/workspace.js
-PASS syntax lib/models.mjs
-PASS syntax lib/providers.mjs
-PASS syntax lib/research.mjs
-PASS syntax lib/semantic.mjs
-PASS syntax lib/workspace.mjs
-PASS syntax public/app.js
-PASS syntax public/assets.js
-PASS syntax public/attach.js
-PASS syntax public/browser-quality.js
-PASS syntax public/deck.js
-PASS syntax public/design.js
-PASS syntax public/docs.js
-PASS syntax public/reference.js
-PASS syntax public/stream.js
-PASS syntax public/sw.js
-PASS syntax public/workspace.js
-PASS syntax tests/benchmark.mjs
-PASS syntax tests/kimi-smoke.mjs
-PASS syntax tests/kimi.test.mjs
-PASS syntax tests/release-integration.test.mjs
-PASS syntax tests/release-regression.mjs
-PASS syntax tests/router.test.mjs
-PASS syntax tests/stream.test.mjs
-PASS syntax tests/workspace.test.mjs
-PASS inline script 12
-PASS inline script 13
-PASS inline script 14
+OK long statements and trailing question marks preserve topic boundaries
+OK scope-aware evidence headings match the requested unit rather than their ordinal position
+OK high composition at the aspect ratio limits in both orientations
+OK fast composition at the aspect ratio limits in both orientations
+OK studio composition at the aspect ratio limits in both orientations
+OK truncated PNG rejected at byte 33
+OK truncated PNG rejected at byte 98

@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const source=readFileSync(new URL('../api/chat.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+const source=readFileSync(new URL('../api/chat.js',import.meta.url),'utf8').replace(/\r\n?/g,'\n').replace(/^import .*;\n/gm,'');
+import '../public/image-intent.js';
+import * as study from '../lib/study.mjs';
+import * as providers from '../lib/providers.mjs';
+import {reviewAnswer as actualReview} from '../api/quality.mjs';
+globalThis.ndHarness={study,providers,actualReview};
 const stubs=`
+const { HYDROGEN, providerClient, makeProviderClient }=globalThis.ndHarness.providers;
+const { studyPlanFor, studyInstructions, accuracyPolicyFor, unitNumber }=globalThis.ndHarness.study;
 const KIMI='moonshotai/kimi-k3.1-pro';const NVIDIA_MODELS=['nvidia/nemotron-3.5-super-vl-120b-a12b','nvidia/nemotron-3-ultra-550b-a55b',KIMI];
 const nvidiaLabel=x=>x;const nvidiaImages=()=>true;const nvidiaOptions=()=>({});const preferredModel=({selection,routed})=>selection==='auto'?routed:selection;const modelCandidates=x=>[...new Set([x,...NVIDIA_MODELS,'nvidia/nemotron-3-super-120b-a12b'])];
-const OpenAI=globalThis.FakeOpenAI;const waitUntil=()=>{};const storeDecks=async()=>{};const instructionPolicy='';const needsQualityReview=()=>false;const reviewAnswer=async ({answer})=>({answer,issues:[],reviewed:true});
+const OpenAI=globalThis.FakeOpenAI;const waitUntil=()=>{};const storeDecks=async()=>{};const instructionPolicy='';const needsQualityReview=()=>false;const reviewAnswer=globalThis.ndHarness.actualReview;
 const ownerOf=()=> 'local-check';const readJSON=r=>r.json();const rateLimit=async()=>{};const workspaceContext=async()=>({memories:[],docs:[]});const metric=async()=>null;const modes={auto:'',study:'',research:'',agent:'',collaborate:''};const SYSTEM_EVIDENCE='';const validId=()=>false;const clip=(x,n)=>String(x).slice(0,n);const researchPlan=async()=>({steps:[],queries:[]});const searchMany=async()=>({sources:[],errors:[]});const complete=async()=>({text:''});const auditCitations=()=>({missing:false,unknown:[]});const evidenceBlock=JSON.stringify;const researchInstructions='';`;
 // Artificial examples only: these do not establish the accuracy of a real academic framework.
 const superModel='nvidia/nemotron-3.5-super-vl-120b-a12b';
@@ -323,3 +330,26 @@ check('explicit list, sentence and table-row counts are validated without counti
  const c=m.plainContract('Explain it in exactly two sentences.');assert.equal(c.sentences,2);assert.deepEqual(m.contractIssues('First. Second.',c),[]);
  const d=m.plainContract('Compare Java and C in a table with exactly 2 comparison parameters.');assert.equal(d.tableRows,2);assert.deepEqual(m.contractIssues('| Parameter | Java | C |\n|---|---|---|\n| A | B | C |\n| D | E | F |',d),[]);assert.equal(m.contractIssues('| Parameter | Java | C |\n|---|---|---|\n| A | B | C |',d).length,1);
 });
+check('long statements and trailing question marks preserve topic boundaries',()=>{
+ const long='Arrays and pointers. '.repeat(12000);
+ assert.deepEqual(m.explicitTopics(long),[long]);
+ assert.deepEqual(m.explicitTopics('What is C? '+long),['What is C? '+long]);
+ assert.deepEqual(m.explicitTopics('What is C? What is an array?'),['What is C?','What is an array?']);
+});
+check('scope-aware evidence headings match the requested unit rather than their ordinal position',()=>{
+ const e={topics:[{id:'T1',studyUnit:2,question:'Pointers and C'},{id:'T2',studyUnit:4,question:'Searching'}]};
+ const sec=m.sectionsFor('## Unit II\nC topic\n## Unit 4\nLookup',e);
+ assert.ok(sec.get('T1').some(l=>l.text==='C topic'));assert.ok(sec.get('T2').some(l=>l.text==='Lookup'));
+});
+for(const tier of ['high','fast','studio']){
+ check(tier+' composition at the aspect ratio limits in both orientations',()=>{
+  for(const [a,b] of [[7,1],[1,7],[15,2],[2,15],[9,16],[16,9],[4,5],[4,3],[21,9]]){
+   const [w,h]=m.imageDimensions('Create an image with aspect ratio '+a+':'+b,[],tier);
+   assert.ok(Math.abs(w/h/(a/b)-1)<=0.03);assert.ok(Math.min(w,h)>=256&&Math.max(w,h)<=1920);
+  }
+ });
+}
+for(const end of [33,fakePng.length-1]){
+ await assert.rejects(m.cloudImage('Create an image',[],{account:'dummy',token:'dummy',signal,fetcher:async()=>new Response(fakePng.subarray(0,end))}),/incomplete image/);
+ console.log('OK truncated PNG rejected at byte '+end);
+}

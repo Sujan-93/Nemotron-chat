@@ -9,6 +9,7 @@
     "build": "echo 'No build step required'",
     "test": "node --test tests/*.test.mjs && node tests/release-regression.mjs",
     "verify": "node tests/verify-source.mjs && npm test",
+    "compare": "node tests/compare.mjs",
     "bench:routing": "node tests/routing-benchmark.mjs"
   },
   "dependencies": {

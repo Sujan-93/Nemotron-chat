@@ -156,3 +156,209 @@ test('multiple user requests can stream concurrently without sharing model selec
  const results=await Promise.all(Array.from({length:40},(_,i)=>j.send('Message '+i,{modelPreference:models[i%4]})));
  results.forEach((r,i)=>{assert.equal(r.text,'Reply to Message '+i);assert.equal(r.model,models[i%4]);});assert.equal(j.calls.length,40);
 });
+
+test('Maximum uses separate solution, counterexample, author and reviewer roles without priming the reviewer',async t=>{
+ const j=setup(t);
+ j.draft='A greedy choice is always optimal.';j.review.push(['A counterexample exists.'],[]);
+ j.revision='With coins 1, 3, 4 and target 6, greedy uses three coins while 3 + 3 uses two.';
+ const r=await j.send('Find a counterexample to greedy change-making.',{modelPreference:'ensemble',web:false});
+ assert.equal(r.text,j.revision);assert.equal(r.model,ULTRA);
+ assert.equal(r.warning,undefined);
+ const calls=j.calls.map(c=>c.params);
+ assert.deepEqual(calls.map(c=>c.model),[KIMI,SUPER,ULTRA,HYDROGEN,ULTRA,HYDROGEN]);
+ assert.match(calls[0].messages[0].content,/candidate solution/);
+ assert.match(calls[1].messages[0].content,/counterexamples/);
+ assert.match(calls[2].messages.at(-1).content,/<model_analyses>/);
+ for(const c of calls.slice(3))assert.doesNotMatch(c.messages.at(-1).content,/model_analyses/);
+ assert.equal(JSON.parse(calls[5].messages[1].content).draft,j.revision);
+ assert.deepEqual(r.events.find(e=>e?.contributors).contributors,[KIMI,SUPER]);
+ assert.ok(r.events.some(e=>e?.reviewer===HYDROGEN&&e.revised));
+});
+test('Auto routes proof, C code and logic through a different model on the same host',async t=>{
+ const j=setup(t);j.draft='A detailed solution.';
+ for(const prompt of ['Write a C17 function that reverses an int. Handle overflow.','Solve the 100 prisoners puzzle. Explain the probability.','Prove every tree has n-1 edges.','Is Big-O the worst case?']){
+   j.calls.length=0;
+   const r=await j.send(prompt,{modelPreference:'auto',web:false});
+   assert.equal(r.model,ULTRA,prompt);
+   assert.deepEqual(j.calls.map(c=>c.params.model),[ULTRA,KIMI]);
+   assert.ok(j.calls.every(c=>c.baseURL.includes('nvidia.com')));
+   assert.doesNotMatch(j.calls[0].params.messages[0].content,/CREATING FILES/);
+   assert.equal(j.calls[0].params.chat_template_kwargs.enable_thinking,true);
+ }
+});
+test('Maximum reviewer failure falls back to identified self-review, without changing the author',async t=>{
+ const j=setup(t);j.fail.add(HYDROGEN);j.draft='An answer.';
+ const r=await j.send('Prove the rule.',{modelPreference:'ensemble',web:false});
+ assert.equal(r.problem,undefined);assert.equal(r.model,ULTRA);assert.equal(r.text,j.draft);
+ assert.deepEqual(j.calls.slice(-2).map(c=>c.params.model),[HYDROGEN,ULTRA]);
+ assert.equal(r.events.find(e=>e?.reviewer).reviewer,ULTRA);
+});
+test('failed author never becomes its own replacement’s reviewer',async t=>{
+ const j=setup(t);j.fail.add(ULTRA);j.draft='A result.';
+ const r=await j.send('Solve the probability puzzle.',{modelPreference:'ensemble',web:false});
+ assert.equal(r.model,HYDROGEN);
+ assert.equal(r.events.find(e=>e?.reviewer).reviewer,KIMI);
+ assert.equal(j.calls.filter(c=>c.params.model===ULTRA).length,1);
+});
+test('Auto with only Google uses a single provider and a second pass',async t=>{
+ const j=setup(t);delete process.env.NVIDIA_API_KEY;
+ const r=await j.send('Find a counterexample to the rule.',{modelPreference:'auto',web:false});
+ assert.deepEqual(j.calls.map(c=>c.params.model),[HYDROGEN,HYDROGEN]);
+ assert.equal(r.events.find(e=>e?.reviewer).reviewer,HYDROGEN);
+});
+test('only NVIDIA configured still reserves a separate reviewer in Maximum',async t=>{
+ const j=setup(t);delete process.env.GEMINI_API_KEY;
+ j.draft='~~~c\n#include <stdio.h>\nint main(void){int f=1;for(int i=2;i<=5;i++)f*=i;printf("%d",f);return 0;}\n~~~';
+ const r=await j.send('Write a C17 program to compute a factorial.',{modelPreference:'ensemble',web:false});
+ assert.equal(r.model,ULTRA);assert.equal(r.events.find(e=>e?.reviewer).reviewer,KIMI);
+ assert.deepEqual(j.calls.map(c=>c.params.model),[SUPER,ULTRA,KIMI]);
+});
+test('manual selection never sends a failed review to another model',async t=>{
+ const j=setup(t);j.badReview=true;j.draft='A candidate result.';
+ const r=await j.send('Solve the puzzle.',{modelPreference:KIMI,mode:'collaborate'});
+ assert.deepEqual(j.calls.map(c=>c.params.model),[KIMI,KIMI]);assert.match(r.warning,/review/);
+ assert.ok(!r.events.some(e=>e?.reviewer));assert.equal(r.text,j.draft);
+});
+test('a simulated service failure leaves a concrete C warning outside copyable output',async t=>{
+ const j=setup(t);j.draft='~~~c\nfor (char c : s) total++;\n~~~';j.badReview=true;j.revision=j.draft;
+ const r=await j.send('Write a C17 function for counting characters.',{modelPreference:'auto'});
+ assert.match(r.warning,/C\+\+/);assert.equal(r.text,j.draft);assert.ok(j.calls.length<=4);
+});
+test('the selected author can repair a locally detected C++ mismatch when the reviewer missed it',async t=>{
+ const j=setup(t);j.draft='~~~c\nfor (char c : s) total++;\n~~~';
+ j.revision='~~~c\nint count(const char *s){int total=0; while(*s++){total++;} return total;}\n~~~';
+ const r=await j.send('Write a C17 function for counting characters in short strings.',{modelPreference:'auto'});
+ assert.equal(r.text,j.revision);assert.equal(r.warning,undefined);
+ assert.deepEqual(j.calls.map(c=>c.params.model),[ULTRA,KIMI,ULTRA,KIMI]);
+ assert.match(j.calls[2].params.messages[1].content,/C\+\+/);
+});
+test('Instant and direct small questions retain a single request',async t=>{
+ const j=setup(t);
+ for(const [q,mode] of [['Hello','auto'],['What is a variable?','auto'],['Explain binary search','auto'],['Write a C17 function.','instant']]){
+  j.calls.length=0;
+  const r=await j.send(q,{modelPreference:'auto',mode});
+  assert.equal(r.model,SUPER);assert.equal(j.calls.length,1);assert.equal(j.calls[0].params.chat_template_kwargs.enable_thinking,false);
+ }
+});
+test('document protocol stays in artifact requests',async t=>{
+ const j=setup(t);j.draft='<create_document name="guide" format="md"># Test</create_document>';
+ await j.send('Create a document about trees',{modelPreference:'auto'});
+ assert.match(j.calls[0].params.messages[0].content,/CREATING FILES/);
+});
+test('JSON validation distinguishes valid syntax, wrong root shape and fenced prose',async t=>{
+ const j=setup(t);
+ for(const bad of ['~~~json\n{"a":1}\n~~~','[]','This is JSON.','null','{"a":1,}']){
+  j.calls.length=0;j.draft=bad;j.revision='{"a":1}';
+  const r=await j.send('Return only a valid JSON object with key a set to 1.');
+  assert.equal(r.text,j.revision);assert.equal(r.warning,undefined);
+  assert.deepEqual(j.calls.map(c=>c.params.model),[HYDROGEN,HYDROGEN]);
+ }
+ j.draft='[1,2,3]';j.calls.length=0;const r=await j.send('Return only a JSON array with 1,2,3');
+ assert.equal(r.text,j.draft);assert.equal(j.calls.length,1);
+});
+test('a technical JSON rewrite cannot break a correct shape or add prose',async t=>{
+ const j=setup(t);j.draft='{"answer":0}';j.revision='The answer is 5.';j.review.push(['The answer should be 5.']);
+ const r=await j.send('Solve x + 2 = 7. Return only a JSON object with key answer.',{modelPreference:'ensemble'});
+ assert.equal(r.text,j.draft);assert.match(r.warning,/unmet/);assert.equal(j.calls.length,3);
+ assert.deepEqual(j.calls.map(c=>c.params.model),[ULTRA,KIMI,ULTRA]);
+});
+test('short-form JSON still allows explicitly requested web retrieval, with no automatic footer',async t=>{
+ const j=setup(t);j.draft='{"status":"unknown"}';
+ const r=await j.send('Search the web for current availability. Return JSON only.');
+ assert.ok(j.searches.length>0);assert.equal(r.text,j.draft);assert.match(r.warning,/evidence/);
+});
+test('API release identifier does not expose configuration values',async t=>{
+ setup(t);const res=await chat.fetch(new Request('https://example.test/api/chat'));
+ const json=await res.json();assert.equal(json.release,'7.5');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
+});
+test('strict numeric and letter answers are checked even when a model accepts extra prose',async t=>{
+ const j=setup(t);
+ for(const [q,value] of [['Calculate the probability. Return only the reduced fraction.','2/3'],['Evaluate x=2+4. Return only the integer.','6'],['Find a counterexample. Return only the letter.','C']]){
+   j.draft='My answer is '+value;j.revision=value;j.calls.length=0;
+   const r=await j.send(q,{modelPreference:'auto',web:false});
+   assert.equal(r.text,value);assert.equal(r.warning,undefined);assert.equal(j.calls.length,4);
+ }
+});
+test('fixed short-answer fixtures survive the full Maximum route without appended notes',async t=>{
+ const j=setup(t);const {cases,score}=await import('./compare.mjs');
+ for(const item of cases.filter(c=>c.expected)){
+   j.draft=typeof item.expected==='string'?item.expected:JSON.stringify(item.expected);j.calls.length=0;
+   const r=await j.send(item.prompt,{modelPreference:'ensemble',web:false});
+   assert.equal(score(item,r.text),true,item.id);assert.equal(r.warning,undefined,item.id);
+   assert.ok(r.events.some(e=>e?.reviewer&&e.reviewer!==r.model),item.id);
+ }
+});
+
+import {challenge} from './compare.mjs';
+// Deliberately abbreviated fragments. These test the repair pipeline, not model quality.
+const mockSections=[
+  '# Challenge 1\nSet lo = f on survival. Probe f = lo + (d-1).\nExample T=84, drops at 13, 25, 36, 46, 55, 63, 70, 76, 81, then linear 82, 83, 84 = 12 drops.',
+  '# Challenge 2\nUse conditional probability.',
+  '# Challenge 3\n~~~c\nint helper(void){return 0;}\n~~~\nThe range is ±2^33 max possible sum of two int32_t.',
+  '# Challenge 4\nCompare the even and odd subsequences.',
+  '# Challenge 5\nNo control group or baseline performance data exists.'
+];
+const mockRevision=[
+  '# Challenge 1\nProbe min(hi,lo+d). Example T=84, drops at 13, 25, 36, 46, 55, 63, 70, 76, 81, 85, 82, 83, 84 = 13 drops.',
+  mockSections[1],
+  '# Challenge 3\n~~~c\nint main(void){return 0;}\n~~~\nWiden both inputs before addition.',
+  mockSections[3],
+  '# Challenge 5\nNo comparison was reported.'
+].join('\n');
+for(const web of [false,true])test('five challenges get scoped checks, no academic footer or search, and a blind recheck with web '+web,async t=>{
+ const j=setup(t);
+ j.draft=mockSections.join('\n');j.revision=mockRevision;
+ const r=await j.send(challenge.prompt,{modelPreference:'ensemble',web});
+ assert.equal(r.problem,undefined);assert.equal(r.text,j.revision);assert.equal(r.warning,undefined);
+ assert.equal(j.searches.length,0);assert.equal(r.events.find(e=>e?.reviewer).revised,true);
+ assert.doesNotMatch(r.text,/academic evidence|sources|model collaboration|task_checks|unresolved/i);
+ const peers=j.calls.filter(c=>c.params.messages[0].content.startsWith('Produce a concise independent'));
+ assert.equal(peers.length,2);
+ for(const peer of peers){
+   assert.match(peer.params.messages[0].content,/all 5 tasks/);
+   assert.equal(peer.params.messages.at(-1).content,challenge.prompt);
+ }
+ const author=j.calls.find(c=>c.params.stream).params;
+ const request=author.messages.at(-1).content;
+ assert.match(request,/<task_checks>/);assert.doesNotMatch(request,/<academic_evidence>|<web_results>|20 points/);
+ const audits=j.calls.filter(c=>c.params.messages[0].content.startsWith('Review the candidate'));
+ assert.equal(audits.length,2);assert.equal(audits[0].params.model,audits[1].params.model);
+ assert.notEqual(audits[0].params.model,author.model);
+ const [before,after]=audits.map(c=>JSON.parse(c.params.messages[1].content));
+ assert.equal(before.knownIssues.length,5);assert.equal(after.knownIssues.length,0);
+ for(const term of ['offset','[84,85]','main','2^32','baseline'])assert.ok(before.knownIssues.join().includes(term),term);
+ assert.doesNotMatch(JSON.stringify(before),/model_analyses/);
+ assert.equal(after.draft,mockRevision);
+});
+test('a manual model remains locked if the multipart draft cannot be fixed',async t=>{
+ const j=setup(t);j.draft=mockSections.join('\n');j.revision=j.draft;
+ const r=await j.send(challenge.prompt,{modelPreference:HYDROGEN});
+ assert.equal(r.text,j.draft);assert.match(r.warning,/main/);
+ assert.equal(j.calls.length,3);assert.ok(j.calls.every(c=>c.params.model===HYDROGEN));
+});
+test('a single missing C driver triggers a repair, function-only code needs none',async t=>{
+ const j=setup(t);j.draft='~~~c\nint plus(int a){return a+1;}\n~~~';
+ j.revision=j.draft+'\n~~~c\nint main(void){return plus(1)!=2;}\n~~~';
+ const result=await j.send('Please write a complete ISO C17 program to add one to 1.');
+ assert.equal(result.text,j.revision);assert.equal(j.calls.length,4);
+ j.calls.length=0;
+ const other=await j.send('Please write a C17 function to add one to a small number.');
+ assert.equal(other.text,j.draft);assert.equal(j.calls.length,2);
+});
+test('a mixed request only looks up the question requesting outside evidence',async t=>{
+ const j=setup(t);
+ const q='Question 1. Using only the supplied information, calculate the cost of PrivateSampleX, three items at $4 each.\nQuestion 2. Search the web for the latest train timetable in Bengaluru.';
+ await j.send(q,{mode:'auto'});
+ assert.ok(j.searches.length>0);
+ for(const {options} of j.searches)assert.doesNotMatch(options.body,/PrivateSampleX|three items/i);
+ j.searches.length=0;await j.send('Do not search.\n'+q);
+ assert.equal(j.searches.length,0);
+});
+test('self-contained math keeps the requested heading count, without automatic notes',async t=>{
+ const j=setup(t);
+ j.draft='# First\n14\n# Second\n1/2';
+ const q='Task 1. Solve the two-egg, 100-floor problem and prove optimality.\nTask 2. Calculate the probability of exactly 1 head in 2 fair coin tosses.\nOUTPUT FORMAT\nExactly two main headings.';
+ const result=await j.send(q);
+ assert.equal(result.text,j.draft);assert.equal(result.warning,undefined);assert.equal(j.searches.length,0);
+ assert.match(j.calls[0].params.messages.at(-1).content,/<computed_results>/);
+});

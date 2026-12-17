@@ -218,7 +218,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 <script src="stream.js?v=1"></script>
 <script src="image-intent.js?v=1"></script>
 <script src="speech.js?v=1"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 <script>
 
 (() => {
@@ -231,7 +231,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
     const options=Workspace.options;
     Workspace.options=function(...args){return {...options.apply(this,args),modelPreference:byId('ai-model').value||'auto'};};
   }
-  byId('ai-model').title='A named model handles the text answer and its reviews. Auto can switch models. Maximum can share context across providers. Image tools and vision preparation run separately.';
+  byId('ai-model').title='A named model handles the text answer and its reviews. Auto can switch models and request a second review. Maximum can share context across providers and use more quota. Image tools and vision preparation run separately.';
 
   const memory=byId('memory-on'), temporary=byId('private-chat');
   let session=null, programmatic=false;

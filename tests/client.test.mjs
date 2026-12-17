@@ -97,3 +97,18 @@ test('workspace options read the current dropdown, including temporary chat isol
  elements['ai-model'].value='gemini-4-hydrogen';assert.equal(ws.options(chat).modelPreference,'gemini-4-hydrogen');
  assert.equal(ws.options(chat).memory,true);chat.temporary=true;assert.equal(ws.options(chat).memory,false);assert.equal(ws.options(chat).project,'');
 });
+test('live model and reviewer labels stay separate from clipboard text',()=>{
+ const src=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const render=src.slice(src.indexOf('function render('),src.indexOf('function bubble('));
+ const make=(tag='',cls='',textContent='')=>({tag,cls,textContent,children:[],setAttribute(k,v){this[k]=v;},
+  append(...els){this.children.push(...els);},replaceChildren(...els){this.children=els;},querySelectorAll(){return [];}});
+ const env={make,copyButton:(label,text)=>({label,text}),readButton:()=>({}),Docs:{extract:md=>({shown:md,docs:[]})},
+   scroller:{scrollHeight:1000,scrollTop:0,clientHeight:400}};
+ const fn=new Script(render+'\n;render').runInNewContext(env);
+ const e=make();e.dataset={model:'gemini-4-hydrogen',reviewer:'kimi-k3.1-pro',contributors:'other'};
+ fn(e,'Only these words',true);
+ const actions=e.children.at(-1);assert.equal(actions.children[0].text,'Only these words');
+ const meta=actions.children.at(-1);assert.match(meta.textContent,/Reviewed by Kimi/);assert.match(meta.title,/other/);
+ e.dataset.reviewer=e.dataset.model;fn(e,'Only these words',true);
+ assert.match(e.children.at(-1).children.at(-1).textContent,/Self-review/);
+});

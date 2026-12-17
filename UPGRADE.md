@@ -1,71 +1,83 @@
-# Updating Nemotron Desk on Windows
+# Install Nemotron Desk V7.5 on Windows
 
-## 1. Protect your working copy
+## 1. Choose the project folder
 
-Use the folder containing package.json, api and public. Save any uncommitted edits and any local files you want to keep in a separate backup before replacing files. The ZIP excludes .env, Git history, node_modules and deployment settings.
-
-Open PowerShell in the project folder and run each command as a complete line.
+Open PowerShell inside a working Git clone. Press Q to exit a scrolling Git report. Run each command as one line.
 
 ~~~powershell
-Set-Location "C:\Users\sujan\OneDrive\Desktop\nemotron-vercel"
+git rev-parse --show-toplevel
 git status
-git branch --show-current
+git remote -v
 ~~~
 
-If Git reports an active rebase or merge, finish resolving it before applying this release. If you are on main with a clean working tree and want to sync with GitHub before extracting, run the following.
+Confirm the folder is the top level of the intended repository. Save local edits before replacing files, including any still staged. Finish any active merge or rebase first. Keep .git and your environment files.
+
+If Git says the folder is not a repository, preserve that folder. You can make a separate fresh clone with these commands if the repository below is still your deployment source.
 
 ~~~powershell
-git pull --ff-only origin main
+Set-Location ([Environment]::GetFolderPath("Desktop"))
+git clone --branch main https://github.com/Sujan-93/nemotron-chat.git nemotron-v75
+Set-Location .\nemotron-v75
+git status
 ~~~
 
-If the fast-forward fails, preserve both histories and reconcile the changes before replacing files. Do not force push.
+## 2. Extract and verify
 
-## 2. Extract and test
+The ZIP has package.json, api, lib and public at its root. It contains no secrets, dependencies or Git history. If the file is in Downloads, extract it directly into your chosen project root.
 
-Extract the ZIP directly into nemotron-vercel and replace matching files. The archive has no parent folder. Keep your existing .env and .git directory. Existing dependencies can be reused. For a clean install or missing dependencies run npm ci with internet access. That command replaces the local node_modules folder. Use Node 24 as tested.
+~~~powershell
+Expand-Archive -LiteralPath "$HOME\Downloads\Nemotron-V7.5-Release.zip" -DestinationPath . -Force
+~~~
+
+Use Node 24. V7.4 dependencies are unchanged. On a fresh clone or if a package such as @types/node is missing, run the following. It reinstalls node_modules from the lockfile and requires registry access.
+
+~~~powershell
+npm ci --include=optional
+~~~
+
+Run the offline checks.
 
 ~~~powershell
 npm run verify
-npm run bench:routing
-git status --short
-~~~
-
-The verification should show 75 Node tests passing followed by 82 regression check lines. Simulated provider errors are intentional. The final process must exit successfully. PowerShell can show the exit code with the following command after verification.
-
-~~~powershell
 $LASTEXITCODE
+npm run compare -- --challenge
 ~~~
 
-A zero exit code indicates success. LF to CRLF warnings are informational. A line containing only filenames is not a PowerShell command.
+Expect 130 passing Node tests, 82 regression checks and exit code 0. Simulated provider failures are intentional. The last command prints the test prompt followed by its rubric. It uses no quota. Only send the prompt when testing a model. See RELEASE.md for the live option.
 
-## 3. Optional deployment
+## 3. Stage and check
 
-If your working folder is already on V7.2, the following commands stage the files changed in V7.3. Review the staged changes before committing. For older versions also review all other changes in git status. Keep secrets, local upgrade folders and local caches out of Git.
+These commands cover the V7.4 to V7.5 changes. Inspect git status for unrelated changes and any earlier upgrades missing from your clone.
 
 ~~~powershell
-git add -- api/chat.js api/quality.mjs lib/research.mjs lib/study.mjs
-git add -- public/app.js public/index.html public/speech.js public/image-intent.js
-git add -- tests/browser-offline.py tests/release-regression.mjs tests/chat-handler.test.mjs
-git add -- tests/client.test.mjs tests/study-fixture.mjs tests/study-quality.test.mjs
-git add -- tests/verify-source.mjs tests/routing-benchmark.mjs
-git add -- package.json RELEASE.md UPGRADE.md BACKGROUND-UPGRADE.md VALIDATION.log
-git diff --cached --stat
+git status --short
+git add -- RELEASE.md UPGRADE.md BACKGROUND-UPGRADE.md VALIDATION.log
+git add -- api/chat.js api/quality.mjs lib/verification.mjs lib/tasks.mjs lib/threshold.mjs
+git add -- tests/chat-handler.test.mjs tests/compare.mjs tests/five-challenges.txt tests/release-regression.mjs tests/tasks.test.mjs
+git --no-pager diff --cached --stat
+git diff --cached --check
 ~~~
 
-When the staged changes are correct and you are on main, use your usual deployment workflow.
+If the clone is still on V7.3, also inspect and stage the earlier V7.4 files.
 
 ~~~powershell
-git commit -m "Update Nemotron Desk to V7.3"
+git add -- .gitignore package.json lib/study.mjs public/app.js public/index.html tests/client.test.mjs tests/compare.test.mjs tests/verification.test.mjs
+git status --short
+git --no-pager diff --cached --stat
+git diff --cached --check
+~~~
+
+For any other baseline, verify all intended files are staged. Exclude local credentials and unrelated upgrade folders. After reviewing the changes on main, deploy using your normal process.
+
+~~~powershell
+git commit -m "Upgrade Nemotron Desk to V7.5 with multipart answer checks"
 git push origin main
 ~~~
 
-If the push is rejected, inspect git status and the remote commits. Avoid destructive recovery commands. A Git push only triggers a deployment when Vercel is connected to that branch.
+If the push is rejected, inspect incoming commits and resolve conflicts before retrying. Avoid force pushing. Vercel must be connected to this repository and branch for pushes to trigger a deployment.
 
-## 4. Check the deployed app
+## 4. Confirm the deployment
 
-- Keep your existing environment variables. This project uses DATABASE_URL or POSTGRES_URL for workspace access and rate limits. Chat uses NVIDIA_API_KEY and/or GEMINI_API_KEY or GOOGLE_API_KEY. Web search uses TAVILY_API_KEY. Images use CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN. Keep deployment secrets private.
-- In a temporary chat select Gemini and ask a short question. Check the reported model. Try Auto separately.
-- Ask for Units I and II from your syllabus and check the coverage against your textbook. Try an exact-length request.
-- Generate an image, edit one feature and download it. Check the dimensions and the detail you wanted to preserve.
-- Try the copy and audio controls on your phone and computer. Verify the model selector, the mobile keyboard and a saved chat after reloading.
-- Only use provider tests when you intend to consume the associated quota.
+Open /api/chat on your deployed site. Look for "release" with value "7.5". Start a new temporary chat in Maximum intelligence with web and memory off. Paste the contents of tests/five-challenges.txt. Score the new response using the local rubric. A fresh prompt with different numbers helps check whether the improvement generalizes.
+
+There is no database migration or extra key for this upgrade. Preserve your existing Vercel environment settings. Keep credentials out of chat, the ZIP and Git.

@@ -186,7 +186,21 @@ function render(el, md, done) {
     const tools=make('div','nd-response-actions');tools.setAttribute('role','group');tools.setAttribute('aria-label','Answer actions');
     tools.append(copyButton('Copy answer',shown.replace(/\[\[DOC\d+\]\]/g,'').trim()||md),readButton(()=>{const copy=el.cloneNode(true);copy.querySelectorAll('button,.nd-response-actions,.note,.nd-doc-actions').forEach(node=>node.remove());return [...copy.children].map(node=>node.textContent).join('\n')||shown;}));
     if(el.dataset.metric){const rating=actionButton('star','Rate answer');rating.onclick=async()=>{try{await Workspace.rate(el.dataset.metric);}catch{announce('Could not save rating');}};tools.append(rating);}
-    if(el.dataset.model)tools.append(make('span','nd-model-meta','Model: '+el.dataset.model));
+    if(el.dataset.model){
+      const meta=make('span','nd-model-meta','Model: '+el.dataset.model);
+      const details=[];
+      if(el.dataset.contributors)details.push('Draft input from '+el.dataset.contributors+'.');
+      if(el.dataset.reviewer)details.push(el.dataset.reviewer===el.dataset.model?'Self-review.':'Reviewed by '+el.dataset.reviewer+'.');
+      if(details.length){
+        meta.title=details.join(' ');
+        meta.setAttribute('aria-label',meta.textContent+'. '+meta.title);
+        if(el.dataset.reviewer){
+          const names={'gemini-4-hydrogen':'Gemini','kimi-k3.1-pro':'Kimi','nemotron-3-ultra-550b-a55b':'Ultra','nemotron-3.5-super-vl-120b-a12b':'Super VL'};
+          meta.textContent+=el.dataset.reviewer===el.dataset.model?' · Self-review':' · Reviewed by '+(names[el.dataset.reviewer]||el.dataset.reviewer);
+        }
+      }
+      tools.append(meta);
+    }
     el.append(tools);
   }
   if (stick) scroller.scrollTop = scroller.scrollHeight;
@@ -367,6 +381,8 @@ async function ask(text, items = []) {
       if(typeof v!=='string'){
         if(!v||typeof v!=='object')return;
         if(v.model){reply.model=v.model;bot.dataset.model=v.model.split('/').pop();}
+        if(v.reviewer)bot.dataset.reviewer=v.reviewer.split('/').pop();
+        if(Array.isArray(v.contributors))bot.dataset.contributors=v.contributors.map(name=>name.split('/').pop()).join(', ');
         if(v.metricId)bot.dataset.metric=v.metricId;
         if(v.notes){question.notes=v.notes;cache();}
         if(v.status&&bot.classList.contains('thinking')&&bot.textContent!==v.status)bot.textContent=v.status;

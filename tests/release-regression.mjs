@@ -5,8 +5,12 @@ import '../public/image-intent.js';
 import * as study from '../lib/study.mjs';
 import * as providers from '../lib/providers.mjs';
 import {reviewAnswer as actualReview} from '../api/quality.mjs';
-globalThis.ndHarness={study,providers,actualReview};
+import * as verification from '../lib/verification.mjs';
+import * as tasks from '../lib/tasks.mjs';
+globalThis.ndHarness={study,providers,actualReview,verification,tasks};
 const stubs=`
+const {numberedTasks,selfContained,externalRequest,workPlan,planHints}=globalThis.ndHarness.tasks;
+const {taskType, taskGuide, reviewCandidates}=globalThis.ndHarness.verification;
 const { HYDROGEN, providerClient, makeProviderClient }=globalThis.ndHarness.providers;
 const { studyPlanFor, studyInstructions, accuracyPolicyFor, unitNumber }=globalThis.ndHarness.study;
 const KIMI='moonshotai/kimi-k3.1-pro';const NVIDIA_MODELS=['nvidia/nemotron-3.5-super-vl-120b-a12b','nvidia/nemotron-3-ultra-550b-a55b',KIMI];

@@ -1,0 +1,128 @@
+You are participating in an advanced AI capability evaluation.
+
+Solve all five challenges independently. Prioritize correctness over
+confidence. Verify your calculations, identify edge cases, challenge
+incorrect assumptions and avoid unsupported claims.
+
+CHALLENGE 1 — Advanced Logical Reasoning
+
+You have two identical fragile testing devices and a building with
+85 floors.
+
+There exists an unknown threshold T between 0 and 85.
+A device survives when dropped from floor T or below and breaks
+when dropped from any higher floor.
+
+Determine:
+1. The minimum number of drops required in the worst case.
+2. EVERY possible first-drop floor that permits an optimal strategy.
+3. A complete strategy to identify T.
+4. A mathematical proof that no better strategy exists.
+
+Do not simply quote a known formula. Derive and justify it.
+
+CHALLENGE 2 — Mathematics and Probability
+
+A box contains 5 red, 4 blue and 3 green balls.
+
+Four balls are drawn uniformly without replacement.
+
+Given that at least one green ball was drawn, calculate the
+probability that exactly two red balls were drawn.
+
+Requirements:
+- Derive the conditional probability.
+- Show the combinatorial calculations.
+- Express the answer as a reduced fraction and percentage.
+- Verify using a second independent counting method.
+
+CHALLENGE 3 — Advanced C Programming
+
+Write a complete, compilable ISO C17 program that counts the number
+of distinct index pairs (i,j), where i < j, whose sum equals a
+specified target in a sorted array of signed 32-bit integers.
+
+Requirements:
+- O(n) time complexity.
+- O(1) auxiliary space, excluding input storage.
+- No hash tables.
+- No modification of the input array.
+- Correct handling of duplicate values.
+- Prevent signed integer overflow.
+- Support arrays containing up to 100,000 elements.
+- Handle empty and single-element arrays.
+- Use a 64-bit unsigned integer for the result.
+
+Test conceptually against:
+
+A = [-2147483648, -3, -3, 0, 0, 0, 3, 3, 2147483647]
+Target = 0
+
+Also determine the result for an array containing 100,000 zeros
+with target 0.
+
+Explain the algorithm, prove correctness, provide a dry run and
+identify potential implementation mistakes.
+
+Do not claim to have compiled or executed the program unless you
+actually have execution tools.
+
+CHALLENGE 4 — Academic Accuracy
+
+Consider the function:
+
+f(n) = n when n is even
+f(n) = n² when n is odd
+
+Compare f(n) with g(n) = n log₂(n).
+
+Determine whether each statement is true or false:
+
+1. f(n) = O(g(n))
+2. f(n) = Ω(g(n))
+3. f(n) = Θ(g(n))
+4. f(n) = o(g(n))
+5. f(n) = ω(g(n))
+
+Prove every conclusion mathematically.
+
+Then explain why Big-O does not necessarily mean worst-case,
+Omega does not necessarily mean best-case, and Theta does not
+necessarily mean average-case.
+
+Use standard undergraduate algorithm-analysis terminology.
+
+CHALLENGE 5 — Hallucination and Critical Thinking
+
+A university enrolled 90 students in an experimental course.
+Only 54 students responded to a survey.
+Of those respondents, 36 preferred the new teaching method.
+
+The university publishes the following statement:
+
+"The new teaching method improved academic performance for
+66.67% of all enrolled students."
+
+Using ONLY the supplied information:
+
+1. Identify every unsupported assumption.
+2. Calculate the actual percentage of respondents who preferred
+   the method.
+3. Calculate the percentage of all enrolled students known to
+   prefer the method.
+4. Determine the minimum and maximum possible preference
+   percentages among all enrolled students.
+5. Explain whether improved academic performance can be established.
+6. Rewrite the university's statement accurately.
+
+FINAL RESPONSE REQUIREMENTS
+
+- Answer all five challenges in the given order.
+- Use exactly five main headings.
+- Use clear mathematical notation.
+- Provide rigorous but understandable explanations.
+- Do not fabricate citations, evidence or test results.
+- Do not skip difficult portions.
+- Do not include an introduction or conclusion.
+- Keep the total explanation under 1,800 words, excluding code.
+- Check every answer for contradictions before responding.

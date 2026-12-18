@@ -174,9 +174,9 @@ const Docs = (() => {
     for (const t of lex(md)) {
       if (t.type === 'heading' && (t.depth === 1 && !titled)) { titled = true; slides.push(cur = { title: plain(t.tokens), cover: true, items: [] }); }
       else if (t.type === 'heading' && t.depth <= 2) slides.push(cur = { title: plain(t.tokens), items: [] });
-      else if (t.type === 'heading') (cur ||= slides[slides.push({ title: '', items: [] }) - 1]).items.push({ text: plain(t.tokens), bold: true });
+      else if (t.type === 'heading') (cur = cur || slides[slides.push({ title: '', items: [] }) - 1]).items.push({ text: plain(t.tokens), bold: true });
       else {
-        cur ||= slides[slides.push({ title: '', items: [] }) - 1];
+        cur = cur || slides[slides.push({ title: '', items: [] }) - 1];
         if (t.type === 'paragraph' || t.type === 'text') cur.items.push({ text: plain(inlineOf(t)) });
         else if (t.type === 'list') {
           const walk = (list, lvl) => list.items.forEach(i => i.tokens.forEach(s => s.type === 'list' ? walk(s, lvl + 1) : cur.items.push({ text: plain(inlineOf(s)), bullet: true, lvl })));
@@ -246,7 +246,7 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
     const f = doc.format, md = doc.body, cleanMd=NemotronDesign.parse(md).body.replace(/^\s*\[pagebreak\]\s*$/gmi,'');
     box.className = 'docPreview'; box.replaceChildren();
     if (f === 'pdf') {
-      doc.blob ||= await blobFor();
+      doc.blob = doc.blob || await blobFor();
       await script(CDN + 'pdfjs-dist@3.11.174/build/pdf.min.js');
       pdfjsLib.GlobalWorkerOptions.workerSrc = CDN + 'pdfjs-dist@3.11.174/build/pdf.worker.min.js';
       const pdf = await pdfjsLib.getDocument({ data: await doc.blob.arrayBuffer(), isEvalSupported: false }).promise;
@@ -354,10 +354,24 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
     const qa=actionButton('shield','Quality check');
     const edit=actionButton('edit','Edit document');edit.onclick=()=>Workspace.editArtifact(doc);
     const tools=document.createElement('div');tools.className='nd-doc-actions';tools.setAttribute('role','group');tools.setAttribute('aria-label','Document actions');
-    tools.append(view,edit,...(['pdf','pptx'].includes(doc.format)?[qa]:[]),get);head.append(info,tools);
+    tools.append(view,edit,copyButton('Copy document text',NemotronDesign.parse(doc.body).body),...(['pdf','pptx'].includes(doc.format)?[qa]:[]),get);head.append(info,tools);
     // Build once even if Preview, Quality check and Download are clicked concurrently.
     let building=null;
     const blobFor=()=>doc.blob?Promise.resolve(doc.blob):building||(building=build(doc.format,doc.name,doc.body).then(blob=>doc.blob=blob).finally(()=>{building=null;}));
+    if(navigator.canShare&&navigator.share&&typeof File==='function'){
+      const share=actionButton('share','Share file');
+      share.onclick=async()=>{
+        share.disabled=true;
+        try{
+          const blob=await blobFor();
+          const files=[new File([blob],doc.name+'.'+doc.format,{type:blob.type||'application/octet-stream'})];
+          if(!navigator.canShare({files}))throw Error('Unsupported type');
+          await navigator.share({files});
+        }catch(e){if(e.name!=='AbortError')announce('File sharing unavailable. Use Download.');}
+        finally{share.disabled=false;}
+      };
+      tools.append(share);
+    }
     const preview = document.createElement('div'); preview.className = 'docPreview'; preview.hidden = true;
     const report=document.createElement('div');report.className='docPreview note';report.hidden=true;
     async function check(blob){const cfg=NemotronDesign.parse(doc.body).design;const r=doc.format==='pdf'?await NemotronBrowserQA.inspectPDF(blob,cfg.pages,true):await NemotronBrowserQA.inspectPPTX(blob);if(doc.format==='pptx'&&cfg.slides&&r.count!==cfg.slides)r.issues.unshift('Slide count is '+r.count+'; requested '+cfg.slides+'.');report.hidden=false;report.replaceChildren();const line=document.createElement('p');line.textContent=r.issues.length?'Quality check: '+r.issues.length+' possible issue(s)':'Quality check: no issues detected by available checks';report.append(line);for(const msg of [...r.issues,...r.notes]){const p=document.createElement('p');p.textContent=msg;report.append(p);}return r;}

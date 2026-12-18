@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#101315">
 <title>Nemotron Desk</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="workspace.css?v=4.1">
@@ -157,11 +157,13 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 .nd-image-actions button:hover:not(:disabled){background:#343434}
 @media(max-width:360px){#form #image-tool{width:30px;height:30px}#form .compact-tools{gap:4px}}
 </style>
-<link rel="stylesheet" href="release.css?v=7.2">
+<link rel="stylesheet" href="release.css?v=7.6">
+<link rel="stylesheet" href="desk.css?v=7.6">
+<link rel="icon" href="/nd-icon.svg?v=7.6">
 </head>
 <body class="home">
 <aside id="side">
-  <strong>Nemotron Desk</strong>
+  <strong><img src="/nd-icon.svg?v=7.6" width="26" height="26" alt="">Nemotron Desk</strong>
   <button id="new" type="button">+ New chat</button>
   <button id="workspace-open" type="button">Workspace & tools</button>
   <input id="chat-filter" placeholder="Filter chats" aria-label="Filter chat titles">
@@ -172,7 +174,8 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 <div id="stage">
   <header class="compact-header"><button id="menu" type="button" aria-label="Show or hide chats"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 16h11"/></svg></button><div class="chat-heading"><button id="chat-menu" type="button" aria-label="Chat options" aria-expanded="false" aria-controls="chat-menu-panel"><span id="title"></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div id="chat-menu-panel" hidden><button type="button" id="menu-new">New chat</button><button type="button" id="menu-temp">Temporary chat</button><button type="button" id="menu-workspace">Workspace &amp; tools</button></div></div><button id="top-new" type="button" aria-label="New chat"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-8 8 9 9 0 0 1-3.3-.6L4 20l1.2-4.1A8 8 0 1 1 20 11.5Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg></button></header>
   <main id="scroll">
-    <div class="welcome"><h1 id="greet"></h1><p class="welcome-sub">How can I help you today?</p></div>
+    <div class="welcome"><img class="desk-symbol" width="56" height="56" alt="" src="/nd-icon.svg?v=7.6">
+      <h1 id="greet"></h1><p class="welcome-sub">What are we working on?</p></div>
     <div id="quick-actions" aria-label="Quick actions">
       <button type="button" data-action="image"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M6 13l4-4 3 3 2-2 3 3"/></svg><span>Create image</span></button>
       <button type="button" data-action="write"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M4 20l4-1 12-12a2 2 0 0 0-4-4L4 15l-1 6Z"/></svg><span>Write or edit</span></button>
@@ -183,12 +186,19 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   <footer>
     <button id="down" type="button" aria-label="Scroll to latest" hidden>↓</button>
     <form id="form">
-      <div id="chips"></div>
+      <p id="transfer-notice" role="status" hidden></p>
+      <div id="chips" aria-live="polite"></div>
       <input id="file" type="file" multiple hidden>
-      <textarea id="input" rows="1" aria-label="Your message" placeholder="Ask anything…"></textarea>
+      <div class="message-entry">
+        <textarea id="input" rows="1" aria-label="Your message" placeholder="Ask anything or paste a file…"></textarea>
+        <button type="button" id="paste-files" aria-label="Paste from clipboard" title="Paste from clipboard"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="5" rx="1.5"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8m-8 4h5"/></svg></button>
+      </div>
       <div class="release-toolbar">
-        <button id="plus" type="button" aria-label="Add photos or files"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button id="image-tool" type="button" title="Create or edit an image" aria-label="Create or edit an image"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="15" cy="8" r="2"/><path d="m3 17 6-6 5 5 3-3 4 4"/></svg></button><button id="web" type="button" aria-pressed="true" title="Allow web search" aria-label="Allow web search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></svg></button><button id="think" type="button" aria-pressed="false" title="Deep thinking" aria-label="Deep thinking"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-5.8-1A4 4 0 0 0 4 11a4 4 0 0 0 2 7 3 3 0 0 0 6 1V5Zm0 0a3 3 0 0 1 5.8-1A4 4 0 0 1 20 11a4 4 0 0 1-2 7 3 3 0 0 1-6 1M7 8c2 0 3 1 3 3m7-3c-2 0-3 1-3 3M7 15c2 0 3-1 3-3m7 3c-2 0-3-1-3-3"/></svg></button>
-        <span class="toolbar-spacer"></span><details id="composer-settings"><summary aria-label="Model and chat settings"><span id="model-chip">Auto</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-panel"><div class="settings-title">Chat settings</div>
+        <button id="plus" title="Attach photos or documents" type="button" aria-label="Add photos or files"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button id="image-tool" type="button" title="Create or edit an image" aria-label="Create or edit an image"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="15" cy="8" r="2"/><path d="m3 17 6-6 5 5 3-3 4 4"/></svg></button><button id="web" type="button" aria-pressed="true" title="Allow web search" aria-label="Allow web search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></svg></button><button id="think" type="button" aria-pressed="false" title="Deep thinking" aria-label="Deep thinking"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-5.8-1A4 4 0 0 0 4 11a4 4 0 0 0 2 7 3 3 0 0 0 6 1V5Zm0 0a3 3 0 0 1 5.8-1A4 4 0 0 1 20 11a4 4 0 0 1-2 7 3 3 0 0 1-6 1M7 8c2 0 3 1 3 3m7-3c-2 0-3 1-3 3M7 15c2 0 3-1 3-3m7 3c-2 0-3-1-3-3"/></svg></button>
+        <span class="toolbar-spacer"></span><details id="composer-settings"><summary aria-label="Model and chat settings"><span id="model-chip">Auto</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-panel"><div class="settings-title">Chat settings<button type="button" id="settings-close">Done</button></div>
+      <p id="model-hint" aria-live="polite"></p>
+      <div class="provider-check"><button type="button" id="test-provider">Test connection</button><span id="check-cost">Uses chat quota</span></div>
+      <p id="check-report" role="status" hidden></p>
       <div class="workspace-controls compact-selects">
         <label class="compact-select"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 9 9-4M12 12 3 8m9 4v9"/></svg><span class="select-copy"><span class="select-label">Model</span><select id="ai-model" aria-label="AI model" title="Maximum intelligence sends your conversation and relevant evidence to configured NVIDIA and Google models for synthesis. Additional usage limits apply."><option value="auto">Auto</option><option value="nvidia/nemotron-3.5-super-vl-120b-a12b">Nemotron Super VL</option><option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron Ultra</option><option value="moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro</option><option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option><option value="ensemble">Maximum intelligence</option></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></label>
         <label class="compact-select"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/></svg><span class="select-copy"><span class="select-label">Mode</span><select id="ai-mode" aria-label="AI mode"></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></label>
@@ -205,20 +215,22 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   <div id="action-status" role="status" aria-live="polite" hidden></div>
   </footer>
 </div>
+<script defer src="vendor/jszip.min.js?v=3.10.2"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.4.18/dist/purify.min.js"></script>
 <script src="design.js?v=3"></script>
 <script src="assets.js?v=1"></script>
 <script src="browser-quality.js?v=4"></script>
-<script src="reference.js?v=3"></script>
-<script src="attach.js?v=9"></script>
+<script src="reference.js?v=7.6"></script>
+<script src="transfer.js?v=7.6"></script>
+<script src="attach.js?v=7.6"></script>
 <script src="deck.js?v=3"></script>
-<script src="docs.js?v=7"></script>
+<script src="docs.js?v=7.6"></script>
 <script src="workspace.js?v=5"></script>
 <script src="stream.js?v=1"></script>
 <script src="image-intent.js?v=1"></script>
 <script src="speech.js?v=1"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=7.6"></script>
 <script>
 
 (() => {
@@ -350,7 +362,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   $('quick-actions').addEventListener('click',e=>{if(e.target.closest('[data-action="image"]'))preparePrompt();});
   // Cloudflare requires reference images smaller than 512 × 512. Resize only image-mode requests.
   async function referenceJPEG(source){
-    const img=new Image();img.src=source;await img.decode();
+    const img=await DeskTransfer.loadImage(new Image(),source);
     if(!img.naturalWidth||!img.naturalHeight)throw Error('The reference image could not be decoded.');
     const scale=Math.min(1,511/Math.max(img.naturalWidth,img.naturalHeight));
     const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
@@ -391,7 +403,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
     const tools=document.createElement('div');tools.className='nd-image-actions';
     const download=button('Download'),edit=button('Edit image'),retry=button('Retry loading');download.disabled=true;edit.disabled=true;retry.hidden=true;
     const scroll=$('scroll');const follow=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;
-    tools.setAttribute('role','group');tools.setAttribute('aria-label','Image actions');tools.append(download,edit,retry);card.append(label,picture,status,tools);el.replaceChildren(card);if(follow)scroll.scrollTop=scroll.scrollHeight;
+    tools.setAttribute('role','group');tools.setAttribute('aria-label','Image actions');const copy=photoCopy(picture);copy.disabled=true;tools.append(copy,download,edit,retry);card.append(label,picture,status,tools);el.replaceChildren(card);if(follow)scroll.scrollTop=scroll.scrollHeight;
     let source=null,extension='jpg';
     async function load(){
       retry.hidden=true;status.hidden=false;status.textContent='Loading image…';download.disabled=true;edit.disabled=true;
@@ -401,8 +413,8 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
         else {const r=await fetch('/api/chat?image='+encodeURIComponent(match[1]),{headers:Workspace.headers(),cache:'no-store'});if(!r.ok)throw Error('Image not available (HTTP '+r.status+').');blob=await r.blob();}
         if(!/^image\/(png|jpeg|webp)$/.test(blob.type)||blob.size>4000000)throw Error('Unexpected image format or size.');
         if(!card.isConnected)return;cleanCard(card);source=URL.createObjectURL(blob);tracked.set(card,source);
-        extension=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';picture.src=source;await picture.decode();
-        if(!card.isConnected){cleanCard(card);return;}const scroll=$('scroll');const stick=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;picture.hidden=false;const model=el.dataset.model;label.textContent='AI-generated image · '+picture.naturalWidth+' × '+picture.naturalHeight+(model&&model.startsWith('flux-')?' · '+({'flux-2-klein-4b':'FLUX 4B','flux-2-klein-9b':'FLUX 9B','flux-2-dev':'FLUX Dev'}[model]||model):'');status.hidden=true;download.disabled=false;edit.disabled=false;if(stick)scroll.scrollTop=scroll.scrollHeight;
+        extension=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';await DeskTransfer.loadImage(picture,source);
+        if(!card.isConnected){cleanCard(card);return;}const scroll=$('scroll');const stick=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;picture.hidden=false;const model=el.dataset.model;label.textContent='AI-generated image · '+picture.naturalWidth+' × '+picture.naturalHeight+(model&&model.startsWith('flux-')?' · '+({'flux-2-klein-4b':'FLUX 4B','flux-2-klein-9b':'FLUX 9B','flux-2-dev':'FLUX Dev'}[model]||model):'');status.hidden=true;copy.disabled=false;download.disabled=false;edit.disabled=false;if(stick)scroll.scrollTop=scroll.scrollHeight;
       }catch(err){status.hidden=false;status.textContent=err.message||'Could not load the image.';retry.hidden=false;}
     }
     retry.onclick=load;
@@ -431,6 +443,42 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 (()=>{const d=document.getElementById('composer-settings'), m=document.getElementById('ai-model'), chip=document.getElementById('model-chip');
  const quality=document.getElementById('image-quality');try{quality.value=['fast','studio'].includes(localStorage.getItem('nd-image-quality'))?localStorage.getItem('nd-image-quality'):'high';quality.addEventListener('change',()=>localStorage.setItem('nd-image-quality',quality.value));}catch{}
  const update=()=>{const short={auto:'Auto',ensemble:'Maximum','gemini-4-hydrogen':'Gemini','moonshotai/kimi-k3.1-pro':'Kimi','nvidia/nemotron-3-ultra-550b-a55b':'Ultra','nvidia/nemotron-3.5-super-vl-120b-a12b':'Super VL'};chip.textContent=short[m.value]||'Auto';d.querySelector('summary').title=m.selectedOptions[0]?.textContent||'Chat settings';};
+ document.getElementById('settings-close').onclick=()=>{d.open=false;d.querySelector('summary').focus();};
+ const hint=document.getElementById('model-hint');
+ const test=document.getElementById('test-provider'), result=document.getElementById('check-report');
+ test.onclick=async()=>{
+   const selected=m.value;
+   test.disabled=true;result.hidden=false;result.textContent='Checking the chat service…';result.classList.remove('failed');
+   try{
+     const reply=await checkProvider(selected,Workspace.headers());
+     if(selected===m.value)result.textContent=reply;
+   }catch(e){
+     if(selected===m.value){result.classList.add('failed');result.textContent=e.message||'Could not reach the service.';}
+   }finally{test.disabled=false;}
+ };
+ m.addEventListener('change',()=>{result.hidden=true;});
+
+ let config;
+ const explain=()=>{
+   document.getElementById('check-cost').textContent=m.value==='ensemble'?'Tests Auto · uses quota':'Uses chat quota';
+   const manual=!['auto','ensemble'].includes(m.value);
+   const missing=manual&&(m.value==='gemini-4-hydrogen'?config?.gemini===false:config?.nvidia===false);
+   const problem=config?.databaseConfigured===false?'Connect PostgreSQL in Vercel.':
+     config?.ready===false?'Add a provider key in Vercel and redeploy.':
+     missing?'No key configured for this model. Choose Auto or add its key.':'';
+   hint.textContent=problem||(manual?'Only this model will answer.':m.value==='ensemble'?'Combines drafts and checks the answer. This can take longer.':'Selects a model for each request and can switch if it fails.');
+   hint.classList.toggle('needs-setup',!!problem);
+ };
+ d.addEventListener('toggle',async()=>{
+   if(!d.open)return;
+   explain();
+   if(!config)try{
+     const r=await fetch('/api/chat?config=1',{cache:'no-store'});
+     if(r.ok)config=await r.json();
+     explain();
+   }catch{}
+ });
+ m.addEventListener('change',explain);
  m.addEventListener('change',update);update();document.addEventListener('pointerdown',e=>{if(d.open&&!d.contains(e.target))d.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){d.open=false;d.querySelector('summary').focus();}});document.getElementById('form').addEventListener('submit',()=>{d.open=false;});
 })();
 </script>

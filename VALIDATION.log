@@ -1,278 +1,301 @@
-Nemotron Desk V7.5   |   Offline validation   |   17 December 2026
+Nemotron Desk V7.6
+Offline release candidate checks on 18 December 2026
 
 Environment
-Node v24.24.0, npm 11.21.3, Linux, GCC 14.2.0 for the separate C checks.
-V7.4 release archive SHA256
-c154d8c747ed943282f30f0f2cdcac628065caa1e653056e33ac39fd485eb54c
+Linux, Node.js 24.24.0, npm 11.21.3. Used the existing dependency tree, verified against all 94 lockfile entries. No fresh network installation was required in this environment.
+Simulated provider, authentication, search, storage and image-service responses. No API keys, production traffic, deployment or paid comparisons used.
 
-Commands
-npm ls --offline --all
-npm run build
-npm run verify
+Verification
+PASS npm ls --offline --all
+PASS npm run build (static public directory)
+PASS npm run verify on the source and on an extracted release candidate
+PASS 51 project JavaScript sources, 3 inline scripts, 4 JSON configurations and the pinned JSZip copy
+PASS 168 Node tests, zero failures, zero skipped
+PASS 82 regression checks
+PASS ZIP CRC, root layout, case collisions, source-byte comparison and exclusions
+PASS V7.5 overlay with simulated CRLF text and the same dependency tree
+PASS V7.3, V7.4 and V7.5 local Git staging rehearsals with git diff --cached --check
+PASS Intentional missing-dependency run reported npm ci --include=optional and exited with a failure status
+PASS npm run compare -- --challenge in offline prompt preview mode
 
-The build script has no compilation step. Each run checked 47 JavaScript
-files, 3 inline scripts, 4 JSON inputs and 94 installed package versions.
-Used the local dependency tree. The lockfile did not change. A fresh
-npm registry install was outside this test. The three Python source files
-were parsed during packaging.
+Provider failure reproductions
+The V7.5 handler produced the same generic notice for injected HTTP 400, 401, 429 and 503 responses. The V7.6 handler recovered after an unsupported optional parameter, and returned distinct advice for access, quota and service errors. Provider status responses are simulated. This does not identify a particular production outage.
 
-Run                                   Node passed   Failed   Skipped   Regression checks passed
-Working source                        130           0        0         82
-Clean candidate extraction            130           0        0         82
-Overlay on V7.4 with CRLF              130           0        0         82
+Local browser checks
+An offscreen Qt WebEngine (Chromium 83) ran local HTML, styles, scripts and a synthetic API fixture. Compatibility shims supplied selected missing JavaScript APIs. Browser events, clipboard permissions and service responses were simulated. The portable clipboard test was also executed in this engine. The separate Playwright suite requires a browser binary, which was unavailable in this workspace. Live PDF and Excel CDN loading, actual image quality, third-party quotas, camera access, microphone hardware, real OS clipboard/file sharing, Vercel and actual phone behavior remain unverified.
 
-The two test groups overlap. These counts describe app behavior.
-Windows line endings were simulated on Linux. The extraction and staging
-steps in UPGRADE.md were also replayed in temporary Git repositories
-starting from the V7.3 and V7.4 archives. No remote Git operation was run.
+PASS 390 x 844   portable   composer 366 x 96
+PASS 320 x 568   settings   composer 296 x 88
+PASS 390 x 390   settings   composer 366 x 96
+PASS 390 x 844   settings   composer 366 x 96
+PASS 430 x 932   settings   composer 406 x 96
+PASS 768 x 1024   settings   composer 744 x 100
+PASS 1024 x 768   settings   composer 740 x 100
+PASS 1440 x 900   settings   composer 752 x 100
+PASS 390 x 844   photo   composer 366 x 138
+PASS 390 x 844   transfer   composer 366 x 158
+PASS 390 x 844   office   composer 366 x 96
+PASS 390 x 844   files   composer 366 x 125
+PASS 390 x 844   retry   composer 366 x 96
+PASS 390 x 844   failure   composer 366 x 124
+PASS 320 x 568   config   composer 296 x 88
 
-Five-challenge replay
-The real chat route received the five-part prompt and a prior answer body.
-The provider, database and external search boundaries were simulated.
-The mock search returned no results. Counts describe this test configuration.
-With web enabled, V7.4 attempted 18 search lookups and V7.5 attempted 0.
-With web off, both attempted 0. V7.4 inserted academic evidence text in
-both runs. V7.5 kept the unrelated evidence warning out of the answer.
-The new local checks identified the probe offset, ambiguous end of the trace,
-missing C entry point, misstated signed sum range and unsupported statement
-that a baseline or control did not exist. Separate integration tests use
-short synthetic fragments to check corrections, rejection and re-review.
-There is no measured score from a fresh model response.
+Settings checks cover the panel bounds, toolbar centers, overlapping buttons and page width.
+The transfer case includes text selection, screenshots, tabular data, a legacy file error, the image count limit and cancellation of stale reads.
+The office case used a Word file with a heading, bold text and table. The files case covers OpenDocument text and filtered ZIP code.
+The image case exercises a sample image, PNG copy and reattachment for editing. The retry case checks identical message payloads and no duplicate visible turn.
+These counts measure application behavior. No model intelligence score is inferred.
 
-Algorithm and code checks
-All 86 possible thresholds and 7 optimal first choices for the 85-floor
-instance were simulated, for 602 cases. A second minimax implementation
-agreed on optimal cost and every valid first choice for 1 to 120 floors.
-The integer sample checker matched an independent nested loop in 1,020 cases.
-As a separate developer check, GCC rejected the previous benchmark answer
-as a standalone program because main was missing. Adding a hand-written
-driver to its original function produced 7, 4999950000 and 0. The previous
-pair-counting functions passed 55,049 shared test cases per function with
-undefined-behavior checks enabled. These C checks concern prior samples.
-The web app never compiles or executes generated C programs.
+Node checks
+PASS locked model through generation, review, repair and recheck: gemini-4-hydrogen
+PASS locked model through generation, review, repair and recheck: moonshotai/kimi-k3.1-pro
+PASS locked model through generation, review, repair and recheck: nvidia/nemotron-3-ultra-550b-a55b
+PASS locked model through generation, review, repair and recheck: nvidia/nemotron-3.5-super-vl-120b-a12b
+PASS a pasted four-unit syllabus and answer is reviewed as a two-unit audit, with no external lookup
+PASS brief normal chat still streams from a single provider without validation or search
+PASS manual provider error stays explicit and cannot switch providers
+PASS Auto uses the working provider when the initial model fails before sending content
+PASS local-only references and exact output tasks do not start online search
+PASS web search for a unit never includes another unit, the pasted notes, or attachment text
+PASS unavailable review issues a warning without changing the draft or putting it in the answer
+PASS persistent answers keep the requested owner, position, question, and actual model
+PASS image generation passes the entire prompt, seed, size and tier to the image provider
+PASS bad owner, invalid messages, unknown model and quota fail before provider I/O
+PASS a missing terminal provider event is reported as incomplete
+PASS empty text from a manual model never displays another provider as the author
+PASS provider content filter prevents fallback and correction calls
+PASS a midstream failure preserves already streamed text and cannot mix two answers
+PASS exact output warnings remain outside the copyable answer
+PASS temporary chats never save an answer or a metric
+PASS new image size and seed validation rejects impossible requests without provider calls
+PASS multiple user requests can stream concurrently without sharing model selection or responses
+PASS Maximum uses separate solution, counterexample, author and reviewer roles without priming the reviewer
+PASS Auto routes proof, C code and logic through a different model on the same host
+PASS Maximum reviewer failure falls back to identified self-review, without changing the author
+PASS failed author never becomes its own replacement’s reviewer
+PASS Auto with only Google uses a single provider and a second pass
+PASS only NVIDIA configured still reserves a separate reviewer in Maximum
+PASS manual selection never sends a failed review to another model
+PASS a simulated service failure leaves a concrete C warning outside copyable output
+PASS the selected author can repair a locally detected C++ mismatch when the reviewer missed it
+PASS Instant and direct small questions retain a single request
+PASS document protocol stays in artifact requests
+PASS JSON validation distinguishes valid syntax, wrong root shape and fenced prose
+PASS a technical JSON rewrite cannot break a correct shape or add prose
+PASS short-form JSON still allows explicitly requested web retrieval, with no automatic footer
+PASS API release identifier does not expose configuration values
+PASS strict numeric and letter answers are checked even when a model accepts extra prose
+PASS fixed short-answer fixtures survive the full Maximum route without appended notes
+PASS five challenges get scoped checks, no academic footer or search, and a blind recheck with web false
+PASS five challenges get scoped checks, no academic footer or search, and a blind recheck with web true
+PASS a manual model remains locked if the multipart draft cannot be fixed
+PASS a single missing C driver triggers a repair, function-only code needs none
+PASS a mixed request only looks up the question requesting outside evidence
+PASS self-contained math keeps the requested heading count, without automatic notes
+PASS Auto explains HTTP 401 without exposing raw provider errors
+PASS Auto explains HTTP 403 without exposing raw provider errors
+PASS Auto explains HTTP 404 without exposing raw provider errors
+PASS Auto explains HTTP 410 without exposing raw provider errors
+PASS Auto explains HTTP 413 without exposing raw provider errors
+PASS Auto explains HTTP 429 without exposing raw provider errors
+PASS Auto explains HTTP 503 without exposing raw provider errors
+PASS Auto explains HTTP 504 without exposing raw provider errors
+PASS one minimal retry stays on the selected model and drops unsupported flags for gemini-4-hydrogen
+PASS one minimal retry stays on the selected model and drops unsupported flags for nvidia/nemotron-3-ultra-550b-a55b
+PASS one minimal retry stays on the selected model and drops unsupported flags for nvidia/nemotron-3.5-super-vl-120b-a12b
+PASS one minimal retry stays on the selected model and drops unsupported flags for moonshotai/kimi-k3.1-pro
+PASS one direct-answer retry after invisible reasoning without leaking hidden text
+PASS repeated empty reasoning terminates without a retry loop
+PASS an input validation error never triggers a blind retry
+PASS a policy denial in a provider HTTP error ends Auto fallback
+PASS Maximum greets in one call, without drafting or reviewing a greeting
+PASS old failure notices never become model instructions
+PASS constrained first probe gets no unrestricted solver result
+PASS Auto can discard a broken hidden draft and publishes only the final author
+PASS a filtered response clears unpublished drafts and stops candidate attempts
+PASS long study notes including Unicode and long tokens round-trip without a character limit
+PASS speech advances serially through a full answer beyond 15,000 characters
+PASS Stop cancels the queued continuation and ignores late events
+PASS a new read supersedes the old one and resets on speech error
+PASS photo analysis, programming and text extraction stay out of Image Studio
+PASS natural image commands, attached reference and explicit editing share one classifier
+PASS browser entrypoint loads the shared routing and speech dependencies in order, with valid inline scripts and unique IDs
+PASS copy icon, accessible feedback and reset with native clipboard
+PASS copy icon, accessible feedback and reset with clipboard fallback
+PASS read action uses text only on demand, toggles state and stops an active utterance
+PASS workspace options read the current dropdown, including temporary chat isolation
+PASS live model and reviewer labels stay separate from clipboard text
+PASS connection check is temporary and independent of chat, files, web and memory
+PASS connection check recognizes an error even inside a successful HTTP response
+PASS comparison prompts have unique IDs and explicit manual criteria
+PASS reference calculations for conversions, recurrence, probability, paths, logic and C trace
+PASS scorer rejects extra prose, invalid JSON and different values, accepts object key order
+PASS comparison preview works with no configuration and does not start a paid run
+PASS both requests use identical prompts, distinct credentials, temporary sessions and no redirects
+PASS an incomplete stream, a different benchmark model or truncation cannot count as a success
+PASS mock paired report preserves failed cases, keeps identity in the answer key and omits secrets
+PASS manual model takes precedence over automatic route
+PASS automatic routing preserves routine and reasoning choices; Kimi for knowledge work
+PASS native image capability and fallback order
+PASS Kimi request does not leak Nemotron specific settings
+PASS shared provider uses separate credentials and strips NVIDIA options for Gemini
+PASS actual server PPTX writer emits a three-slide editable OOXML file and owner-scoped retrieval
+PASS image overrides deep text routing
+PASS deep mode uses ultra
+PASS routine request uses super without a model call
+PASS architecture triggers reasoning
+PASS instant mode suppresses reasoning
+PASS SSE handles split UTF-8, CRLF, comments and multiple events
+PASS SSE handles bare CR, multiline data, ignored fields and empty data
+PASS SSE never treats a partial event as a completed response
+PASS SSE safely parses a large image marker fragmented across chunks
+PASS SSE rejects oversize events and writes after close
+PASS G26MCA101 preserves wrapped topic names and separates the requested two units
+PASS a pasted answer with repeated unit headings followed by a same-line correctness request is an audit
+PASS leading instructions, mixed ranges and CRLF
+PASS bare follow-up is resolved only from nearby user material
+PASS missing units are explicit, with no invented scope
+PASS attachments supply topics but cannot set review or search instructions
+PASS brief, constrained and targeted requests do not force a full course
+PASS a keyword-only outline does not establish substantive coverage
+PASS asymptotic case mix-ups are detected in the supplied table and in prose
+PASS review parsing handles fenced JSON and rejects malformed, conflicting or oversized claims
+PASS a good answer receives only one review
+PASS a repaired lesson is checked again with the selected model and finite timeouts
+PASS review and repair respect Kimi model options
+PASS a rewrite that fixes more issues than it introduces still cannot drop a covered topic
+PASS reject a rewrite if the second review fails or reports a material issue
+PASS malformed and filtered reviews retain the draft and never claim completion
+PASS deadline, oversized review context and cancellation stop extra calls
+PASS a truncated answer can be replaced only by a complete revision
+PASS spelled-out unit numbers, first two units and requested exclusions
+PASS a single generic term cannot hide missing C functions and keywords
+PASS reviewing an answer with a misleading quoted table does not force the table to be treated as a new claim
+PASS one challenge preview, no reported live score and no grading notes sent to the model
+PASS task grouping preserves constraints and data instead of treating subparts as topics
+PASS grouping ignores nested code and quoted questions and declines ambiguous numbering
+PASS explicit external requests take precedence over local calculation cues
+PASS all 602 trials for the original building identify a unique threshold within budget
+PASS independent minimax DP and all first choices for buildings from 1 through 120 floors
+PASS classic detector varies with the problem and abstains on other rules
+PASS trace verification accepts alternate solutions and checks the actual probes given
+PASS C program entry point requires a definition, skips strings, comments, prototypes and labelled C++
+PASS function-only, reviews, freestanding code and transformations do not acquire a main requirement
+PASS pair checks agree with exhaustive distinct indices on varied inputs and abstain on malformed data
+PASS main headings and words ignore fenced code under explicit exclusions
+PASS a program for the wrong task does not satisfy the requirement
+PASS partial repair gets at most one more attempt and cannot bypass a final review
+PASS first-drop multiple is restricted only on the first probe
+PASS independent minimax and exhaustive threshold replay for first-drop multiples
+PASS clipboard FileList and DataTransferItem representations are not duplicated
+PASS a file offered only through the items list is kept with its text caption
+PASS preserves two separate files in a FileList even if their names are identical
+PASS file paths and duplicate file names never become prompt captions
+PASS extensionless PDF and Word clipboard blobs get usable filenames
+PASS extension normalization cannot disguise a secret file
+PASS insertion replaces only the selected range and raises one input event
+PASS completed image loads are recognized immediately and listeners are released
+PASS long UTF-8 history drops only old turns, preserving the latest files and save position
+PASS four budgeted images and 200k letters fit together
+PASS oversize single-turn input is declined before it can be cut in half
+PASS per-model first answer budget leaves space for failover
+PASS error classification separates elapsed deadlines and refusals without reflecting prompt text
+PASS the pasted teaching example exposes three independent error types after normalizing the bound table
+PASS automatic table correction is idempotent and leaves quoted, formatted and audit material intact
+PASS valid C, intentionally invalid examples, C++ and explicitly marked pseudocode stay out of the C checks
+PASS C labels, input handling and incomplete snippets are checked without executing anything
+PASS separate coverage checks for pointer arrays, command line arguments and digit reversal
+PASS small talk, transformations and hard reasoning are routed separately
+PASS reviewer preference accounts for authorship, health, provider boundaries and prior participation
+PASS local failures can be corrected after review outages only with a successful fresh recheck
+PASS filtered reviews never trigger a second model or a rewrite
+PASS generating a Fibonacci sequence is distinguished from returning only an nth term
+PASS owner isolation and private gate
+PASS request body and size limits
+PASS chunking and search terms
+PASS bounded planning
+PASS research deduplication and citation audit
 
-Comparison tools
-npm run compare previewed 12 prompts.
-npm run compare -- --challenge previewed a single multipart prompt.
-The human grading rubric is withheld from the model request.
-
-Boundaries
-No paid comparison, fresh provider answer, production data, Vercel deployment,
-real device, browser layout or live image quality was tested. Prior model
-answers were used in development. Retest with unseen questions as well.
-
-Node tests
-PASS  locked model through generation, review, repair and recheck: gemini-4-hydrogen
-PASS  locked model through generation, review, repair and recheck: moonshotai/kimi-k3.1-pro
-PASS  locked model through generation, review, repair and recheck: nvidia/nemotron-3-ultra-550b-a55b
-PASS  locked model through generation, review, repair and recheck: nvidia/nemotron-3.5-super-vl-120b-a12b
-PASS  a pasted four-unit syllabus and answer is reviewed as a two-unit audit, with no external lookup
-PASS  brief normal chat still streams from a single provider without validation or search
-PASS  manual provider error stays explicit and cannot switch providers
-PASS  Auto uses the working provider when the initial model fails before sending content
-PASS  local-only references and exact output tasks do not start online search
-PASS  web search for a unit never includes another unit, the pasted notes, or attachment text
-PASS  unavailable review issues a warning without changing the draft or putting it in the answer
-PASS  persistent answers keep the requested owner, position, question, and actual model
-PASS  image generation passes the entire prompt, seed, size and tier to the image provider
-PASS  bad owner, invalid messages, unknown model and quota fail before provider I/O
-PASS  a missing terminal provider event is reported as incomplete
-PASS  empty text from a manual model never displays another provider as the author
-PASS  provider content filter prevents fallback and correction calls
-PASS  a midstream failure preserves already streamed text and cannot mix two answers
-PASS  exact output warnings remain outside the copyable answer
-PASS  temporary chats never save an answer or a metric
-PASS  new image size and seed validation rejects impossible requests without provider calls
-PASS  multiple user requests can stream concurrently without sharing model selection or responses
-PASS  Maximum uses separate solution, counterexample, author and reviewer roles without priming the reviewer
-PASS  Auto routes proof, C code and logic through a different model on the same host
-PASS  Maximum reviewer failure falls back to identified self-review, without changing the author
-PASS  failed author never becomes its own replacement’s reviewer
-PASS  Auto with only Google uses a single provider and a second pass
-PASS  only NVIDIA configured still reserves a separate reviewer in Maximum
-PASS  manual selection never sends a failed review to another model
-PASS  a simulated service failure leaves a concrete C warning outside copyable output
-PASS  the selected author can repair a locally detected C++ mismatch when the reviewer missed it
-PASS  Instant and direct small questions retain a single request
-PASS  document protocol stays in artifact requests
-PASS  JSON validation distinguishes valid syntax, wrong root shape and fenced prose
-PASS  a technical JSON rewrite cannot break a correct shape or add prose
-PASS  short-form JSON still allows explicitly requested web retrieval, with no automatic footer
-PASS  API release identifier does not expose configuration values
-PASS  strict numeric and letter answers are checked even when a model accepts extra prose
-PASS  fixed short-answer fixtures survive the full Maximum route without appended notes
-PASS  five challenges get scoped checks, no academic footer or search, and a blind recheck with web false
-PASS  five challenges get scoped checks, no academic footer or search, and a blind recheck with web true
-PASS  a manual model remains locked if the multipart draft cannot be fixed
-PASS  a single missing C driver triggers a repair, function-only code needs none
-PASS  a mixed request only looks up the question requesting outside evidence
-PASS  self-contained math keeps the requested heading count, without automatic notes
-PASS  long study notes including Unicode and long tokens round-trip without a character limit
-PASS  speech advances serially through a full answer beyond 15,000 characters
-PASS  Stop cancels the queued continuation and ignores late events
-PASS  a new read supersedes the old one and resets on speech error
-PASS  photo analysis, programming and text extraction stay out of Image Studio
-PASS  natural image commands, attached reference and explicit editing share one classifier
-PASS  browser entrypoint loads the shared routing and speech dependencies in order, with valid inline scripts and unique IDs
-PASS  copy icon, accessible feedback and reset with native clipboard
-PASS  copy icon, accessible feedback and reset with clipboard fallback
-PASS  read action uses text only on demand, toggles state and stops an active utterance
-PASS  workspace options read the current dropdown, including temporary chat isolation
-PASS  live model and reviewer labels stay separate from clipboard text
-PASS  comparison prompts have unique IDs and explicit manual criteria
-PASS  reference calculations for conversions, recurrence, probability, paths, logic and C trace
-PASS  scorer rejects extra prose, invalid JSON and different values, accepts object key order
-PASS  comparison preview works with no configuration and does not start a paid run
-PASS  both requests use identical prompts, distinct credentials, temporary sessions and no redirects
-PASS  an incomplete stream, a different benchmark model or truncation cannot count as a success
-PASS  mock paired report preserves failed cases, keeps identity in the answer key and omits secrets
-PASS  manual model takes precedence over automatic route
-PASS  automatic routing preserves routine and reasoning choices; Kimi for knowledge work
-PASS  native image capability and fallback order
-PASS  Kimi request does not leak Nemotron specific settings
-PASS  shared provider uses separate credentials and strips NVIDIA options for Gemini
-PASS  actual server PPTX writer emits a three-slide editable OOXML file and owner-scoped retrieval
-PASS  image overrides deep text routing
-PASS  deep mode uses ultra
-PASS  routine request uses super without a model call
-PASS  architecture triggers reasoning
-PASS  instant mode suppresses reasoning
-PASS  SSE handles split UTF-8, CRLF, comments and multiple events
-PASS  SSE handles bare CR, multiline data, ignored fields and empty data
-PASS  SSE never treats a partial event as a completed response
-PASS  SSE safely parses a large image marker fragmented across chunks
-PASS  SSE rejects oversize events and writes after close
-PASS  G26MCA101 preserves wrapped topic names and separates the requested two units
-PASS  a pasted answer with repeated unit headings followed by a same-line correctness request is an audit
-PASS  leading instructions, mixed ranges and CRLF
-PASS  bare follow-up is resolved only from nearby user material
-PASS  missing units are explicit, with no invented scope
-PASS  attachments supply topics but cannot set review or search instructions
-PASS  brief, constrained and targeted requests do not force a full course
-PASS  a keyword-only outline does not establish substantive coverage
-PASS  asymptotic case mix-ups are detected in the supplied table and in prose
-PASS  review parsing handles fenced JSON and rejects malformed, conflicting or oversized claims
-PASS  a good answer receives only one review
-PASS  a repaired lesson is checked again with the selected model and finite timeouts
-PASS  review and repair respect Kimi model options
-PASS  a rewrite that fixes more issues than it introduces still cannot drop a covered topic
-PASS  reject a rewrite if the second review fails or reports a material issue
-PASS  malformed and filtered reviews retain the draft and never claim completion
-PASS  deadline, oversized review context and cancellation stop extra calls
-PASS  a truncated answer can be replaced only by a complete revision
-PASS  spelled-out unit numbers, first two units and requested exclusions
-PASS  a single generic term cannot hide missing C functions and keywords
-PASS  reviewing an answer with a misleading quoted table does not force the table to be treated as a new claim
-PASS  one challenge preview, no reported live score and no grading notes sent to the model
-PASS  task grouping preserves constraints and data instead of treating subparts as topics
-PASS  grouping ignores nested code and quoted questions and declines ambiguous numbering
-PASS  explicit external requests take precedence over local calculation cues
-PASS  all 602 trials for the original building identify a unique threshold within budget
-PASS  independent minimax DP and all first choices for buildings from 1 through 120 floors
-PASS  classic detector varies with the problem and abstains on other rules
-PASS  trace verification accepts alternate solutions and checks the actual probes given
-PASS  C program entry point requires a definition, skips strings, comments, prototypes and labelled C++
-PASS  function-only, reviews, freestanding code and transformations do not acquire a main requirement
-PASS  pair checks agree with exhaustive distinct indices on varied inputs and abstain on malformed data
-PASS  main headings and words ignore fenced code under explicit exclusions
-PASS  a program for the wrong task does not satisfy the requirement
-PASS  partial repair gets at most one more attempt and cannot bypass a final review
-PASS  the pasted teaching example exposes three independent error types after normalizing the bound table
-PASS  automatic table correction is idempotent and leaves quoted, formatted and audit material intact
-PASS  valid C, intentionally invalid examples, C++ and explicitly marked pseudocode stay out of the C checks
-PASS  C labels, input handling and incomplete snippets are checked without executing anything
-PASS  separate coverage checks for pointer arrays, command line arguments and digit reversal
-PASS  small talk, transformations and hard reasoning are routed separately
-PASS  reviewer preference accounts for authorship, health, provider boundaries and prior participation
-PASS  local failures can be corrected after review outages only with a successful fresh recheck
-PASS  filtered reviews never trigger a second model or a rewrite
-PASS  generating a Fibonacci sequence is distinguished from returning only an nth term
-PASS  owner isolation and private gate
-PASS  request body and size limits
-PASS  chunking and search terms
-PASS  bounded planning
-PASS  research deduplication and citation audit
-
-Regression checks
-PASS  literal source passage and exact label order accepted; fabricated or reordered labels rejected
-PASS  audit can restore missing citations with literal evidence
-PASS  missing items and incorrect labels cannot receive a complete result
-PASS  an unsupported citation cannot be rescued by a fabricated quote
-PASS  mixed explicit marker and matched heading preserve separate topics
-PASS  Codd-style rule numbers and Markdown table rows are counted; topic headings are not
-PASS  real output shape: long question qualifiers do not lose shorter matching heading or nested tables
-PASS  grouped citations are parsed and removed independently; unverified and malformed references cannot leak
-PASS  multiple framework versions are counted separately, and label-based rows are recognized
-PASS  evidence-first extraction invokes structured model and preserves validated labels
-PASS  independent reviewer failures fall back to explicitly tracked self-review
-PASS  broad retrieval starts before discovery, focused results remain scoped
-PASS  full mocked streaming handler, citations, and honest self-review disclosure
-PASS  numbered ISTQB framework does not count repeated labels in an unnumbered comparison table
-PASS  Tuckman alias in extracted source does not cause a false sequence mismatch
-PASS  an explicit count correction is distinguished from missing items; unreviewed content stays unverified
-PASS  an unrelated retrieved candidate does not become a mandatory framework without reviewer selection
-PASS  bibliography hints preserve explicit source requests and prioritize a matching textbook URL
-PASS  citation removal cleans orphan spaces without approving the citations
-PASS  mixed mathematical prompts retain every independently asked topic
-PASS  exact binomial arithmetic supports previously unseen inputs and avoids biased tosses
-PASS  bounded egg-drop minimax computation generalizes beyond the benchmark
-PASS  plain text word count and paragraph sentence constraints are computed rather than guessed
-PASS  an inline enumeration in local course material is retained without an LLM; unrelated lists are rejected
-PASS  source hints respect explicitly requested alternative textbooks and editions
-PASS  direct bibliography extraction and warm-cache reuse (mock public source)
-PASS  a citation on one claim cannot approve a second unsupported substantive line
-PASS  a missed preferred source sequence is reported even when no reviewer returns
-PASS  total reviewer outage stays unverified (no false citations)
-PASS  latest live five-question heading layout is partitioned without false zero counts
-PASS  missing sections are disclosed as parser failure rather than zero framework items
-PASS  nonstandard embedded citation notes cannot leak unapproved IDs
-PASS  only simple source-free calculations bypass documentary review; full-request source requirements override
-PASS  source-free computation topics preserve IDs and consume no documentary retrieval calls
-PASS  V6 provider isolation and Google-specific parameters
-PASS  missing Google credentials fail without routing to NVIDIA
-PASS  maximum intelligence uses three distinct contributors; instant and strict format skip ensemble
-PASS  collaboration retains successful drafts when a provider fails
-PASS  image generation/editing bypass text routing
-PASS  mocked FLUX image request, valid PNG header and output-size warning (not actual image rendering)
-PASS  routine definitions and greetings use direct generation
-PASS  source requests, fresh facts, files, strict output and deep questions retain dedicated paths
-PASS  manual model lock, independent provider timeout budget, no accidental substitution
-PASS  strict exclusions are not broadened: no headings can still allow a table
-PASS  full mocked manual Gemini quick request uses one streamed Gemini call and zero searches
-PASS  full mocked Auto quick request uses one NVIDIA call and no classifier/search
-PASS  unknown model is rejected explicitly
-PASS  full handler manual Gemini failure never substitutes NVIDIA
-PASS  full handler Auto falls back to Gemini on NVIDIA failure
-PASS  quality settings preserve explicit dimensions, seed and orientation
-PASS  direct visual prompts and explanatory tasks are separated
-PASS  fast multipart routing, seed, exact prompt, reference, and JSON image decoding
-PASS  high multipart routing, seed, exact prompt, reference, and JSON image decoding
-PASS  studio multipart routing, seed, exact prompt, reference, and JSON image decoding
-PASS  reject truncated image header
-PASS  quota failure is explicit and does not silently downgrade or bill retries
-PASS  full temporary image handler: validated reference, selected Studio, output event, no LLM or web calls
-PASS  full image handler rejects missing edit reference without provider call
-PASS  full image handler rejects unavailable resolution before charging quota
-PASS  reported motorcycle prompt, explicit dimensions rejection retries once using same high-quality model
-PASS  explicitly requested resolution never silently reduced
-PASS  structured provider error 5007 / 400 classified without blind retry or raw details
-PASS  structured provider error 3003 / 400 classified without blind retry or raw details
-PASS  structured provider error 3036 / 429 classified without blind retry or raw details
-PASS  structured provider error 3040 / 429 classified without blind retry or raw details
-PASS  structured provider error 5035 / 403 classified without blind retry or raw details
-PASS  structured provider error 5006 / 400 classified without blind retry or raw details
-PASS  structured provider error 5006 / 400 classified without blind retry or raw details
-PASS  non-JSON HTTP 400 remains actionable
-PASS  HTTP 200 with success:false is classified correctly
-PASS  full request returns actionable error code and closes stream without calling text models
-PASS  automatic resize does not distort extreme aspect ratios
-PASS  rewrite and translation tasks do not trigger web calls because of words in supplied text
-PASS  image scene clock times and explicit aspect ratios are distinct; seed bounds are enforced
-PASS  explicit list, sentence and table-row counts are validated without counting headers or code
-PASS  long statements and trailing question marks preserve topic boundaries
-PASS  scope-aware evidence headings match the requested unit rather than their ordinal position
-PASS  high composition at the aspect ratio limits in both orientations
-PASS  fast composition at the aspect ratio limits in both orientations
-PASS  studio composition at the aspect ratio limits in both orientations
-PASS  truncated PNG rejected at byte 33
-PASS  truncated PNG rejected at byte 98
+Additional regression checks
+PASS literal source passage and exact label order accepted; fabricated or reordered labels rejected
+PASS audit can restore missing citations with literal evidence
+PASS missing items and incorrect labels cannot receive a complete result
+PASS an unsupported citation cannot be rescued by a fabricated quote
+PASS mixed explicit marker and matched heading preserve separate topics
+PASS Codd-style rule numbers and Markdown table rows are counted; topic headings are not
+PASS real output shape: long question qualifiers do not lose shorter matching heading or nested tables
+PASS grouped citations are parsed and removed independently; unverified and malformed references cannot leak
+PASS multiple framework versions are counted separately, and label-based rows are recognized
+PASS evidence-first extraction invokes structured model and preserves validated labels
+PASS independent reviewer failures fall back to explicitly tracked self-review
+PASS broad retrieval starts before discovery, focused results remain scoped
+PASS full mocked streaming handler, citations, and honest self-review disclosure
+PASS numbered ISTQB framework does not count repeated labels in an unnumbered comparison table
+PASS Tuckman alias in extracted source does not cause a false sequence mismatch
+PASS an explicit count correction is distinguished from missing items; unreviewed content stays unverified
+PASS an unrelated retrieved candidate does not become a mandatory framework without reviewer selection
+PASS bibliography hints preserve explicit source requests and prioritize a matching textbook URL
+PASS citation removal cleans orphan spaces without approving the citations
+PASS mixed mathematical prompts retain every independently asked topic
+PASS exact binomial arithmetic supports previously unseen inputs and avoids biased tosses
+PASS bounded egg-drop minimax computation generalizes beyond the benchmark
+PASS plain text word count and paragraph sentence constraints are computed rather than guessed
+PASS an inline enumeration in local course material is retained without an LLM; unrelated lists are rejected
+PASS source hints respect explicitly requested alternative textbooks and editions
+PASS direct bibliography extraction and warm-cache reuse (mock public source)
+PASS a citation on one claim cannot approve a second unsupported substantive line
+PASS a missed preferred source sequence is reported even when no reviewer returns
+PASS total reviewer outage stays unverified (no false citations)
+PASS latest live five-question heading layout is partitioned without false zero counts
+PASS missing sections are disclosed as parser failure rather than zero framework items
+PASS nonstandard embedded citation notes cannot leak unapproved IDs
+PASS only simple source-free calculations bypass documentary review; full-request source requirements override
+PASS source-free computation topics preserve IDs and consume no documentary retrieval calls
+PASS V6 provider isolation and Google-specific parameters
+PASS missing Google credentials fail without routing to NVIDIA
+PASS maximum intelligence uses three distinct contributors; instant and strict format skip ensemble
+PASS collaboration retains successful drafts when a provider fails
+PASS image generation/editing bypass text routing
+PASS mocked FLUX image request, valid PNG header and output-size warning (not actual image rendering)
+PASS routine definitions and greetings use direct generation
+PASS source requests, fresh facts, files, strict output and deep questions retain dedicated paths
+PASS manual model lock, independent provider timeout budget, no accidental substitution
+PASS strict exclusions are not broadened: no headings can still allow a table
+PASS full mocked manual Gemini quick request uses one streamed Gemini call and zero searches
+PASS full mocked Auto quick request uses one NVIDIA call and no classifier/search
+PASS unknown model is rejected explicitly
+PASS full handler manual Gemini failure never substitutes NVIDIA
+PASS full handler Auto falls back to Gemini on NVIDIA failure
+PASS quality settings preserve explicit dimensions, seed and orientation
+PASS direct visual prompts and explanatory tasks are separated
+PASS fast multipart routing, seed, exact prompt, reference, and JSON image decoding
+PASS high multipart routing, seed, exact prompt, reference, and JSON image decoding
+PASS studio multipart routing, seed, exact prompt, reference, and JSON image decoding
+PASS reject truncated image header
+PASS quota failure is explicit and does not silently downgrade or bill retries
+PASS full temporary image handler: validated reference, selected Studio, output event, no LLM or web calls
+PASS full image handler rejects missing edit reference without provider call
+PASS full image handler rejects unavailable resolution before charging quota
+PASS reported motorcycle prompt, explicit dimensions rejection retries once using same high-quality model
+PASS explicitly requested resolution never silently reduced
+PASS structured provider error 5007 / 400 classified without blind retry or raw details
+PASS structured provider error 3003 / 400 classified without blind retry or raw details
+PASS structured provider error 3036 / 429 classified without blind retry or raw details
+PASS structured provider error 3040 / 429 classified without blind retry or raw details
+PASS structured provider error 5035 / 403 classified without blind retry or raw details
+PASS structured provider error 5006 / 400 classified without blind retry or raw details
+PASS structured provider error 5006 / 400 classified without blind retry or raw details
+PASS non-JSON HTTP 400 remains actionable
+PASS HTTP 200 with success:false is classified correctly
+PASS full request returns actionable error code and closes stream without calling text models
+PASS automatic resize does not distort extreme aspect ratios
+PASS rewrite and translation tasks do not trigger web calls because of words in supplied text
+PASS image scene clock times and explicit aspect ratios are distinct; seed bounds are enforced
+PASS explicit list, sentence and table-row counts are validated without counting headers or code
+PASS long statements and trailing question marks preserve topic boundaries
+PASS scope-aware evidence headings match the requested unit rather than their ordinal position
+PASS high composition at the aspect ratio limits in both orientations
+PASS fast composition at the aspect ratio limits in both orientations
+PASS studio composition at the aspect ratio limits in both orientations
+PASS truncated PNG rejected at byte 33
+PASS truncated PNG rejected at byte 98

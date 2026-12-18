@@ -1,6 +1,8 @@
 const KEY = 'nemotron-chats';
 const $ = id => document.getElementById(id);
 const input = $('input'), column = $('column'), scroller = $('scroll'), body = document.body;
+const drafts=new WeakMap(), homeDraft={};
+const failedTurn=/^_The answer stopped early: ([^\n]+)_$/;
 const narrow = matchMedia('(max-width: 800px)');
 let chats = [], current = null, controller = null, running = null; // running: the answer being written
 try { chats = JSON.parse(localStorage.getItem(KEY)) || []; } catch {}
@@ -13,16 +15,64 @@ try {
 } catch {}
 
 async function api(method, id, body) {
+  const encoded=body && JSON.stringify(body, (k, v) => k === 'images' ? undefined : v);
+  if(encoded&&DeskTransfer.bytes(encoded)>3450000)throw Error('This saved chat is full. Start a new chat for this message.');
   const res = await fetch('/api/chats' + (id ? `?id=${id}` : ''), {
     method, headers: Workspace.headers(owner),
-    body: body && JSON.stringify(body, (k, v) => k === 'images' ? undefined : v)
+    body: encoded
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw Error(httpStatus(res.status,'chat storage'));
   return res.json();
 }
 let queue = Promise.resolve(); // database writes run one at a time, in order
 const later = task => queue = queue.then(task).catch(err => console.warn('Database:', err.message));
 
+function httpStatus(status,where='chat service'){
+  const advice={
+    401:'Check the workspace key and access controls.',
+    403:'Check workspace permissions.',413:'Start a new chat or send fewer attachments.',
+    429:'Wait a minute before sending another message.',
+    500:'Check Vercel logs and database configuration.',
+    502:'Try again shortly.',503:'Check the database and service availability.',
+    504:'Try a shorter request or Instant mode.'
+  };
+  return 'HTTP '+status+' from '+where+'. '+(advice[status]||'Check your connection and try again.');
+}
+// Isolated deployment check. No messages, files, history or memory from the active chat.
+async function checkProvider(modelPreference,headers,fetcher=fetch){
+  const request={messages:[{role:'user',content:'Hi'}],temporary:true,web:false,memory:false,think:false,mode:'instant',
+    modelPreference:modelPreference==='ensemble'?'auto':modelPreference};
+  const started=Date.now(),controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),150000);
+  try{
+    const response=await fetcher('/api/chat',{method:'POST',headers,body:JSON.stringify(request),signal:controller.signal});
+    if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||httpStatus(response.status));
+    if(!response.body)throw Error('The server returned no data.');
+    let model='',visible=false,done=false,problem='';
+    const parser=NemotronStream.parser(raw=>{
+      if(done)return;
+      if(raw==='[DONE]'){done=true;return;}
+      const value=JSON.parse(raw);
+      if(typeof value==='string'){if(value.trim())visible=true;return;}
+      if(value?.model)model=value.model;
+      if(value?.error)problem=value.error;
+    });
+    const reader=response.body.getReader();
+    try{
+      while(!done){const part=await reader.read();if(part.done)break;parser.push(part.value);}
+      parser.end();
+    }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+    if(problem)throw Error(problem);
+    if(!done||!model||!visible)throw Error('The test stream ended without a complete reply.');
+    if(request.modelPreference!=='auto'&&model!==request.modelPreference)throw Error('Unexpected model in the test reply.');
+    return 'Connected · '+model.split('/').pop()+' · '+((Date.now()-started)/1000).toFixed(1)+' s';
+  }catch(e){
+    if(controller.signal.aborted)throw Error('Connection check timed out. Try another model.');
+    throw e;
+  }finally{clearTimeout(timer);}
+}
+
+const saveProblems=new WeakMap();
 function cache() {
   const write = trim => localStorage.setItem(KEY, JSON.stringify(chats.filter(c=>!c.temporary), function (k, v) {
     if (k === 'images') return undefined;
@@ -45,7 +95,10 @@ function upload(chat) {
   later(async () => {
     if (!owner || !chats.includes(chat) || !chat.messages || chat.temporary) return;
     const rev = chat.rev;
-    await api('PUT', chat.id, { title: chat.title, messages: chat.messages, pinned:!!chat.pinned });
+    try{
+      await api('PUT', chat.id, { title: chat.title, messages: chat.messages, pinned:!!chat.pinned });
+      saveProblems.delete(chat);
+    }catch(e){saveProblems.set(chat,e.message);throw e;}
     chat.pinDirty = false;
     chat.synced = true;
     if (chat.rev === rev) chat.dirty = false;
@@ -81,7 +134,7 @@ function refresh(chat) {
     })) return;
     chat.messages = messages;
     cache();
-    if (current === chat) { current = null; show(chat); }
+    if (current === chat) show(chat,true);
   });
 }
 // the same passcode on every device gives the same key
@@ -96,7 +149,7 @@ async function setPasscode() {
     const key = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('');
     if (key === owner) return alert('This device already uses that passcode.');
     await queue;
-    for (const c of chats.filter(c=>!c.temporary)) c.messages ||= await api('GET', c.id); // load everything before switching
+    for (const c of chats.filter(c=>!c.temporary)) c.messages = c.messages || await api('GET', c.id); // load everything before switching
     localStorage.setItem('nemotron-owner', owner = key);
     for (const c of chats) { c.synced = false; c.dirty = true; }
     cache(); sync();Workspace.reload().catch(()=>{});
@@ -128,6 +181,7 @@ const actionPaths = {
   eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
   eyeOff:'<path d="m3 3 18 18M10 6a12 12 0 0 1 2 0c6.5 0 10 6 10 6a15 15 0 0 1-3 3M6 7.5C3.5 9.2 2 12 2 12s3.5 6 10 6a11 11 0 0 0 4-1"/>',
   shield:'<path d="m12 3 8 3v6c0 4-3 7-8 9-5-2-8-5-8-9V6z"/><path d="m8 12 3 3 5-6"/>',
+  share:'<path d="M12 15V3m-4 4 4-4 4 4M5 11H3v10h18V11h-2"/>',
   image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/>'
 };
 function setAction(b,icon,label){
@@ -205,10 +259,24 @@ function render(el, md, done) {
   }
   if (stick) scroller.scrollTop = scroller.scrollHeight;
 }
+function photoCopy(img){
+  const b=actionButton('copy','Copy image');
+  b.onclick=async()=>{
+    try{await DeskTransfer.copyImage(img);setAction(b,'check','Copied');announce('Image copied');}
+    catch{announce('Use Download or long-press the image to save it.');}
+    finally{setTimeout(()=>setAction(b,'copy','Copy image'),1400);}
+  };
+  return b;
+}
 function bubble(m) {
   const el = make('div', 'user');
-  for (const src of m.images || []) { const img = new Image(); img.src = src; img.alt = 'Attached photo'; el.append(img); }
-  for (const name of m.names || []) el.append(make('span', 'file', '📎 ' + name));
+  for (const src of m.images || []) { const img = new Image(); img.src = src; img.alt = 'Attached photo'; const photo=make('div','sent-photo');photo.append(img,photoCopy(img));el.append(photo); }
+  for (const name of m.names || []){
+    const tag=make('span','file',name);
+    const file=m.files?.find(f=>f.name===name);
+    if(file)tag.append(copyButton('Copy text from '+name,file.text.replace(/^\s*<reference_design\b[^>]*>[\s\S]*?<\/reference_design>\s*/i,'')));
+    el.append(tag);
+  }
   el.append(m.content);
   const edit=actionButton('edit','Edit / branch');edit.classList.add('edit-prompt');edit.onclick=()=>{if(controller||!current)return;const old=current,index=old.messages.indexOf(m);if(index<0)return;const branch={id:Date.now(),title:old.title+' (branch)',messages:structuredClone(old.messages.slice(0,index)),temporary:!!old.temporary};chats.unshift(branch);show(branch);input.value=m.content;Attach.set([...(m.files||[]),...(m.images||[]).map((image,i)=>({name:'Image '+(i+1),image}))]);resize();input.focus();};el.append(edit);
   return el;
@@ -264,8 +332,15 @@ function list() {
     return [make('p', 'group', label), row];
   }));
 }
-function show(chat) {
-  if (chat && chat === current) { if (narrow.matches) body.classList.remove('drawer'); return; }
+function show(chat,refreshing=false) {
+  if(!refreshing&&chat!==current){
+    drafts.set(current||homeDraft,{text:input.value,files:Attach.items.slice()});
+    const draft=drafts.get(chat||homeDraft);
+    input.value=draft?.text||'';
+    Attach.set(draft?.files||[]);
+    resize();
+  }
+  if (!refreshing&&chat && chat === current) { if (narrow.matches) body.classList.remove('drawer'); return; }
   stopReading();
   current = chat; // an answer in another chat keeps going
   if(chat)$('private-chat').checked=!!chat.temporary;
@@ -274,9 +349,15 @@ function show(chat) {
   if (narrow.matches) body.classList.remove('drawer');
   $('greet').textContent = greeting();
   column.replaceChildren();
-  for (const m of chat?.messages || []) {
+  for (const [i,m] of (chat?.messages||[]).entries()) {
     const el = m.role === 'user' ? bubble(m) : make('div', 'bot', m.content);
     column.append(el);
+    if(m.role==='assistant'&&failedTurn.test(m.content)){
+      const previous=chat.messages[i-1];
+      el.textContent='';note(el,m.content.match(failedTurn)[1]);
+      if(previous?.role==='user'&&i===chat.messages.length-1)offerRetry(el,chat,previous,m);
+      continue;
+    }
     if (m.role === 'assistant') {if(m.model)el.dataset.model=m.model.split('/').pop();render(el,m.content,true);}
   }
   if (running && running.chat === chat) {column.append(running.bot);running.repaint?.();}
@@ -290,7 +371,7 @@ async function open(chat) {
   try {
     chat.messages = await api('GET', chat.id);
     cache();
-    if (current === chat) { current = null; show(chat); }
+    if (current === chat) show(chat,true);
   } catch {
     if (current === chat) column.replaceChildren(make('p', 'note', 'Couldn’t load this chat. Check your connection and reload.'));
   }
@@ -312,11 +393,11 @@ function busy(on) {
 // File text and photo descriptions travel with their message.
 // Photos are sent only until a description has been saved for them.
 function payload(messages) {
-  return messages.map(m => ({
+  return messages.filter(m=>m.role!=='assistant'||!failedTurn.test(m.content)).map(m => ({
     role: m.role,
-    content: [m.content, ...(m.files || []).map(f => `<file name="${f.name}">\n${f.text}\n</file>`),
+    content: [m.content, ...(m.files || []).map(f => `<file name="${String(f.name).replace(/["<>\r\n]/g,'_')}">\n${f.text}\n</file>`),
       m.notes && `<photo_descriptions>\n${m.notes}\n</photo_descriptions>`].filter(Boolean).join('\n\n'),
-    images: m.images
+    images: m.notes?undefined:m.images
   }));
 }
 
@@ -328,11 +409,29 @@ function waitForAnswer(chat) {
     if (current === chat && running?.chat !== chat) refresh(chat);
   }, 5000) }); // not enumerable, so it is never saved
 }
+function offerRetry(bot,chat,question,failure,attachments){
+  const items=attachments||[...(question.files||[]),...(question.images||[]).map((image,i)=>({image,name:'Photo '+(i+1)}))];
+  if(!attachments&&items.length<(question.names?.length||0)){
+    bot.append(make('p','note','Reattach the original photos using Edit before resending.'));
+    return;
+  }
+  const retry=actionButton('retry','Retry with current model');
+  retry.classList.add('retry-turn');retry.append('Retry');
+  retry.onclick=()=>{
+    if(controller||current!==chat||Attach.busy||chat.messages.at(-1)!==failure||chat.messages.at(-2)!==question)return;
+    if(input.value||Attach.items.length){announce('Send or clear your current draft before retrying.');return;}
+    // Replace only this failed turn. Keep the question at the same database position.
+    chat.messages.splice(-2);bot.previousElementSibling?.remove();bot.remove();
+    clearInterval(chat.timer);
+    ask(question.content,items);
+  };
+  bot.append(retry);
+}
 async function ask(text, items = []) {
   if (controller) return;
   const chat = current || { id: Date.now(), title: (text || items[0].name).slice(0, 48), messages: [],temporary:$('private-chat').checked };
   const assignment=!current&&!chat.temporary?Workspace.assign(chat.id).catch(e=>console.warn(e.message)):Promise.resolve();
-  if (!current) { column.replaceChildren(); chats.unshift(chat); current = chat; body.classList.remove('home'); }
+  if (!current) { drafts.delete(homeDraft);column.replaceChildren(); chats.unshift(chat); current = chat; body.classList.remove('home'); }
   const settings={...Workspace.options(chat),imageQuality:['fast','studio'].includes($('image-quality')?.value)?$('image-quality').value:'high',think:$('think').getAttribute('aria-pressed')==='true',web:$('web').getAttribute('aria-pressed')==='true'};
   const imageOnly=typeof window.NemotronIsImagePrompt==='function'&&window.NemotronIsImagePrompt(text,items.some(i=>i.image));
   const question = { role: 'user', content: text,
@@ -343,7 +442,13 @@ async function ask(text, items = []) {
   save(chat); list();
   stopReading();
   const bot = make('div', 'bot thinking', 'Thinking…');
-  column.append(bubble(question), bot);
+  const userBubble=bubble(question);
+  column.append(userBubble,bot);
+  const since=Date.now();
+  const elapsed=setInterval(()=>{
+    if(!bot.classList.contains('thinking'))return clearInterval(elapsed);
+    bot.dataset.elapsed=Math.round((Date.now()-since)/1000)+'s';
+  },1000);
   scroller.scrollTop = scroller.scrollHeight;
   const request = controller = new AbortController();
   running = { chat, bot };
@@ -362,15 +467,21 @@ async function ask(text, items = []) {
   addEventListener('pagehide', leave, { once: true });
   let started = false, finished = false, stopped = false;
   try {
-    // Temporary chat has no persistence dependency: avoid waiting on an unrelated sync.
-    await assignment;if(!chat.temporary){bot.textContent="Saving chat…";await queue;}
-    if (!chat.temporary&&(!chat.synced || chat.dirty)) throw new Error('Database save failed; background processing requires a saved chat.');
-    const res = await fetch('/api/chat', {
-      method: 'POST', signal: request.signal,
-      headers: Workspace.headers(owner),
-      body: JSON.stringify({ ...settings, older:!imageOnly&&chat.messages.length>19?chat.messages.slice(-39,-19).map(m=>m.role+': '+(/^\s*\[\[ND_(?:TEMP_)?IMAGE:/.test(m.content)?'[Generated image]':m.content.slice(0,900))).join('\n'):'', save: chat.temporary?undefined:{ id: chat.id, position: chat.messages.indexOf(question), question: question.content }, messages: payload(imageOnly?[question]:chat.messages.slice(-19)) })
+    const wire=DeskTransfer.encode({
+      ...settings,
+      older:!imageOnly&&chat.messages.length>19?chat.messages.slice(-39,-19)
+        .filter(m=>!failedTurn.test(m.content)).map(m=>m.role+': '+(/^\s*\[\[ND_(?:TEMP_)?IMAGE:/.test(m.content)?'[Generated image]':m.content.slice(0,900))).join('\n'):'',
+      save:chat.temporary?undefined:{id:chat.id,position:chat.messages.indexOf(question),question:question.content},
+      messages:payload(imageOnly?[question]:chat.messages.slice(-19))
     });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+    if(wire.trimmed)warning='Some earlier messages were omitted to fit the attachments.';
+    await assignment;
+    if(!chat.temporary){bot.textContent='Saving chat…';await queue;}
+    if (!chat.temporary&&(!chat.synced || chat.dirty))throw Error(saveProblems.get(chat)||'Chat storage could not sync. Check the workspace and database.');
+    const res = await fetch('/api/chat', {
+      method:'POST',signal:request.signal,headers:Workspace.headers(owner),body:wire.text
+    });
+    if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||httpStatus(res.status));
     started = true;
     if(!res.body)throw Error('Empty response stream');
     const reader=res.body.getReader();
@@ -392,17 +503,17 @@ async function ask(text, items = []) {
       }
       answer+=v;
       // Draw at a bounded rate; never repeatedly parse a detached message or base64 image.
-      if(bot.isConnected&&!/^\s*\[\[ND_(?:TEMP_)?IMAGE:/.test(answer))frame ||= setTimeout(()=>{frame=0;repaint();},answer.length<300?16:answer.length<10000?75:160);
+      if(bot.isConnected&&!/^\s*\[\[ND_(?:TEMP_)?IMAGE:/.test(answer))frame = frame || setTimeout(()=>{frame=0;repaint();},answer.length<300?16:answer.length<10000?75:160);
     });
     try{while(!finished){const {done,value}=await reader.read();if(done)break;parser.push(value);}parser.end();}
     finally{if(finished)await reader.cancel().catch(()=>{});reader.releaseLock();}
     if(!finished&&!problem)problem='Connection ended before the answer finished.';
-    if (!answer) problem ||= 'No answer came back. Send your message again.';
+    if (!answer) problem = problem || 'No answer came back. Send your message again.';
   } catch (err) {
     stopped = err.name === 'AbortError';
     problem = err.name === 'AbortError' ? 'Stopped.' : `Couldn’t get an answer: ${err.message}`;
   }
-  clearTimeout(frame);
+  clearTimeout(frame);clearInterval(elapsed);
   removeEventListener('pagehide', leave);
   if (controller === request) { controller = null; running = null; busy(false); }
   bot.classList.remove('thinking');
@@ -415,19 +526,30 @@ async function ask(text, items = []) {
   }
   if (alive && answer && finished && chat.synced) { reply.content = answer; if (!chat.messages.includes(reply)) chat.messages.push(reply); cache(); }
   else if (alive && answer && !chat.synced) keep();
-  if (alive && !answer && !started) {
+  if(alive&&!answer&&!started&&current===chat&&body.contains(bot)&&!input.value&&!Attach.items.length&&!Attach.busy){
     chat.messages.splice(chat.messages.indexOf(question), 1);
     if (!chat.messages.length) {
       chats = chats.filter(c => c !== chat);
       if (current === chat) {current = null;body.classList.add('home');}
-      if(!chat.temporary)later(() => api('DELETE', chat.id));
+      if(!chat.temporary&&chat.synced)later(() => api('DELETE', chat.id));
       cache();
     } else save(chat);
     list();
-    if ((current === chat || !current) && body.contains(bot) && !input.value) { input.value = text; resize(); Attach.set(items); if(!current){column.replaceChildren();announce(problem||'Message not sent');} }
+    input.value=text;resize();Attach.set(items);
+    userBubble.remove();bot.remove();
+    $('transfer-notice').textContent=problem||'Message not sent';
+    $('transfer-notice').hidden=false;
+    return;
   }
   if (answer) render(bot, answer, true); else bot.textContent = '';
-  if (problem) {note(bot,problem);if(!answer){const retry=actionButton('retry','Use prompt again');retry.onclick=()=>{if(controller||current!==chat)return;input.value=text;Attach.set(items);resize();input.focus();};bot.append(retry);}}
+  if(problem){
+    note(bot,problem);
+    if(alive&&!answer&&chat.messages.at(-1)===question){
+      const failure={role:'assistant',content:'_The answer stopped early: '+problem+'_'};
+      chat.messages.push(failure);if(started)cache();else save(chat);
+      offerRetry(bot,chat,question,failure,items);
+    }
+  }
   if(warning){const w=make('p','note',warning);bot.append(w);}
 }
 

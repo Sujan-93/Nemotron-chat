@@ -153,3 +153,33 @@ test('partial repair gets at most one more attempt and cannot bypass a final rev
    assert.equal(result.answer,expect);assert.equal(used.length,calls);assert.ok(used.every(p=>p.model==='author'));
  }
 });
+
+test('first-drop multiple is restricted only on the first probe',()=>{
+ const plan=thresholdProblem('Two eggs and 90 floors. Find the minimum worst-case drops. The first drop must be divisible by 5.');
+ assert.deepEqual(plan,{floors:90,drops:14,previous:88,capacity:101,firstMin:5,firstMax:10,firstStep:5});
+ assert.equal(probeSequence(plan,32,8),null);
+ assert.equal(thresholdProblem('Find minimum drops with two eggs on 80 floors. Every drop must be a multiple of 4.'),null);
+ assert.equal(twoDevicePlan(55,70),null);
+});
+test('independent minimax and exhaustive threshold replay for first-drop multiples',()=>{
+ const minimum=[0];
+ for(let n=1;n<=55;n++){
+   const costs=Array.from({length:n},(_,i)=>Math.max(i+1,1+minimum[n-i-1]));
+   minimum.push(Math.min(...costs));
+   for(let step=2;step<=n;step++){
+     const p=twoDevicePlan(n,step);
+     const best=Math.min(...costs.filter((_,i)=>(i+1)%step===0));
+     assert.equal(p.drops,best);
+     for(let i=step;i<=n;i+=step){
+       const optimal=costs[i-1]===best;
+       assert.equal(i>=p.firstMin&&i<=p.firstMax,optimal);
+       if(!optimal)continue;
+       for(let t=0;t<=n;t++){
+         const probes=probeSequence(p,t,i);
+         const observed=replayDrops(n,t,probes);
+         assert.ok(observed.identified&&observed.low===t&&probes.length<=best);
+       }
+     }
+   }
+ }
+});

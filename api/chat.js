@@ -1,3 +1,4 @@
+import {diagnose,failureText,startBudget} from '../lib/recovery.mjs';
 // api/chat.js  (Nemotron 3 Ultra, runs on Vercel)
 import OpenAI from 'openai';
 import { numberedTasks, selfContained, externalRequest, workPlan, planHints } from '../lib/tasks.mjs';
@@ -42,16 +43,14 @@ const MODELS=[...new Set([...NVIDIA_MODELS,HYDROGEN])];
 function answeringModels(selection,primary,hasImages,client){
   if(selection!=='auto')return configured(selection)?[selection]:[];
   const listed=[...new Set([primary,...(hasImages?[HYDROGEN,SUPER_VL,KIMI]:[HYDROGEN]),...modelCandidates(primary,hasImages),KIMI,MODEL,SUPER_VL])].filter(m=>m&&configured(m));
-  const healthy=listed.filter(m=>!modelHealth(client).has(m));
-  return healthy.length?healthy:listed;
+  // A failed helper is a lower priority backup. Its failure may be specific to that task.
+  return [...listed.filter(m=>!modelHealth(client).has(m)), ...listed.filter(m=>modelHealth(client).has(m))];
 }
 function providerFailure(model,e){
-  const status=Number(e?.status), detail=Number.isInteger(status)&&status>=400&&status<=599?`HTTP ${status}`:/abort|timed?[ -]?out|timeout/i.test(`${e?.name||''} ${e?.message||''}`)?'request timed out':'provider request failed';
-  const advice=status===429?'Check the provider quota or rate limit.':status===401||status===403?'Check API key permissions and model access.':status===404?'Check model availability and model ID.':status===400?'Check provider request parameters.':'Retry or choose Auto to allow another model.';
-  return `${label(model)} could not finish (${detail}). Your manual model selection was respected; no other model was substituted. ${advice}`;
+  return failureText([{name:label(model), ...diagnose(e)}],true);
 }
-const googleKey=()=>process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY;
-const configured=m=>m===HYDROGEN?Boolean(googleKey()):Boolean(process.env.NVIDIA_API_KEY)&&NVIDIA_MODELS.includes(m)&&m!==BACKUP;
+const googleKey=()=>process.env.GEMINI_API_KEY?.trim()||process.env.GOOGLE_API_KEY?.trim();
+const configured=m=>m===HYDROGEN?Boolean(googleKey()):Boolean(process.env.NVIDIA_API_KEY?.trim())&&NVIDIA_MODELS.includes(m)&&m!==BACKUP;
 const label=m=>m===HYDROGEN?'Gemini 4 Hydrogen':nvidiaLabel(m);
 const supportsImages=m=>m===HYDROGEN||nvidiaImages(m);
 const modelOptions=(m,options={})=>m===HYDROGEN?{reasoning_effort:options.think?'high':'low'}:nvidiaOptions(m,options);
@@ -390,7 +389,7 @@ function firstResponseBudget(model,manual,fast){return manual?(model===HYDROGEN?
 const handler = async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
   if (request.method === 'GET' && new URL(request.url).searchParams.has('image')) return readChatImage(request,new URL(request.url).searchParams.get('image'));
-  if (request.method === 'GET') return jsonResponse({ release:'7.5', images: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN), ready: Boolean(process.env.NVIDIA_API_KEY||googleKey()), gemini: Boolean(googleKey()), search: Boolean(process.env.TAVILY_API_KEY) });
+  if (request.method === 'GET') return jsonResponse({ release:'7.6', nvidia:Boolean(process.env.NVIDIA_API_KEY?.trim()), databaseConfigured:Boolean(process.env.DATABASE_URL||process.env.POSTGRES_URL), images: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN), ready: Boolean(process.env.NVIDIA_API_KEY?.trim()||googleKey()), gemini: Boolean(googleKey()), search: Boolean(process.env.TAVILY_API_KEY) });
   if (request.method !== 'POST') return jsonResponse({ error: 'Method Not Allowed' }, 405);
 
   let body, owner;
@@ -411,7 +410,7 @@ const handler = async (request) => {
   const imageRequest=messages.findLast(m=>m?.role==='user'&&typeof m.content==='string');
   const imageMode=imageIntent(imageRequest?.content,Boolean(imageRequest?.images?.length));
   if(imageMode)return imageStream(request,body,owner,imageMode,imageRequest);
-  if (!process.env.NVIDIA_API_KEY&&!googleKey()) return jsonResponse({error:'Configure NVIDIA_API_KEY or GEMINI_API_KEY in Vercel, then redeploy.'},500);
+  if (!process.env.NVIDIA_API_KEY?.trim()&&!googleKey()) return jsonResponse({error:'Configure NVIDIA_API_KEY or GEMINI_API_KEY in Vercel, then redeploy.'},500);
   if(selection===HYDROGEN&&!googleKey())return jsonResponse({error:'Configure GEMINI_API_KEY in Vercel to select Gemini 4 Hydrogen.'},400);
   if(manual&&!configured(selection))return jsonResponse({error:`${label(selection)} is not configured. Choose Auto or configure its provider.`},400);
   console.info('Model request:',JSON.stringify({requested,selection,manual,mode}));
@@ -421,10 +420,10 @@ const handler = async (request) => {
   const history = messages.slice(-20)
     .filter(m => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
     .map(({ role, content, images }) => ({
-      role, content:stripImageMarkers(content),
+      role, content:stripImageMarkers(role==='assistant'?content.replace(/(?:^|\n\n)_The answer stopped early: [^\n]+_\s*$/,''):content),
       images: role === 'user' && Array.isArray(images)
         ? images.filter(u => typeof u === 'string' && u.startsWith('data:image/jpeg;base64,')).slice(0, 4) : [],
-    }));
+    })).filter(m=>m.role!=='assistant'||m.content.trim());
 
   if(!history.some(m=>m.role==='user')) return jsonResponse({error:'User message required'},400);
   const encoder = new TextEncoder();
@@ -433,10 +432,12 @@ const handler = async (request) => {
       // waitUntil keeps this running even if the browser is closed
       waitUntil((async () => {
       let answer = '';
+      let phase='preparation', failure='';
       const startedAt = Date.now();
       const requestStart=history.findLast(m=>m.role==='user').content;
       const studyPlan=studyPlanFor(history,mode);
-      const policy=requestPolicy(requestStart,mode,think,history.some(m=>m.images.length),body.web!==false,studyPlan);
+      const greetingOnly=!manual&&/^(?:(?:hi|hello|hey|thanks|thank you|good (?:morning|evening|afternoon))[.! ]*)$/i.test(requestStart.trim())&&!history.some(m=>m.images.length);
+      const policy=requestPolicy(requestStart,greetingOnly?'instant':mode,greetingOnly?false:think,history.some(m=>m.images.length),body.web!==false,studyPlan);
       const generalQuality=Boolean(!policy.fast&&(policy.artifact||mode!=='instant'&&
         (policy.educational||policy.type||policy.plan||policy.complex&&(needsQualityReview(history,think)||policy.parts.length>1))));
       let qualityMode = generalQuality, academic=false, grounding=null, groundingPlan=null;
@@ -546,7 +547,7 @@ const handler = async (request) => {
         const primary=configured(preferred)?preferred:HYDROGEN;
         // The reviewer sees the original context without peers' proposals.
         const reviewContext=prepared.map(m=>({...m}));
-        const team=manual?[]:collaborationModels(primary,mode,think,hasImages,contract);
+        const team=manual||greetingOnly?[]:collaborationModels(primary,mode,think,hasImages,contract);
         const multi=team.length>0;
         const fullReview=generalQuality&&!hasImages&&(!academic||!grounding?.sources.length||studyPlan||policy.artifact);
         // In Maximum, reserve one contributor for critique rather than another initial draft.
@@ -571,62 +572,117 @@ const handler = async (request) => {
         if(['research','agent'].includes(mode)&&!canSearch)prepared[last].content+='\nLive search is unavailable or disabled. Explicitly disclose that limitation.';
         send(JSON.stringify({ status: 'Thinking…' }));
         const generationStarted=Date.now();
+        phase="generation";
 
-        // If the big model stays silent for 60 seconds, a faster Nemotron model takes over
         // A failed helper call cannot override a manually chosen final answering model.
         const candidates=answeringModels(selection,primary,hasImages,client);
         console.info('Model routing:',JSON.stringify({requested,manual,primary,candidates}));
         if(!candidates.length)throw Error('No supported answering model is configured');
         let described = false;
-        for (const model of candidates) {
-          const silent = new AbortController();
-          let timer;
-          const armTimeout=ms=>{clearTimeout(timer);timer=setTimeout(()=>silent.abort(),ms);};
-          try {
-            if (hasImages && !supportsImages(model) && !described) {
-              send(JSON.stringify({ status: 'Vision fallback: reading photos…' }));
-              for (let i = 0; i < history.length; i++) {
-                if (!history[i].images.length) continue;
-                const notes = (await Promise.all(history[i].images.map(url => describe(history[i].content, [url], limit)))).join("\n\n");
-                prepared[i].content += `\n\n<photo_descriptions>\n${notes}\n</photo_descriptions>`;
-                if (i === history.findLastIndex(m => m.role === 'user')) send(JSON.stringify({ notes }));
+        const failures=[];
+        let buffered=null,authorSent=false;
+        const publishAuthor=()=>{
+          if(!selectedModel||authorSent)return;
+          authorSent=true;
+          send(JSON.stringify({model:selectedModel,requestedModel:requested}));
+          console.info('Model answered:',JSON.stringify({requested,actual:selectedModel}));
+        };
+        const denied=new Set();
+        generation: for (const [index,model] of candidates.entries()) {
+          if(denied.has(model===HYDROGEN?'google':'nvidia'))continue;
+          let retry=null;
+          for(;;){
+            const silent = new AbortController();
+            let timer, reasoning=false;
+            finishReason=null; usage=null; truncated=false;
+            const armTimeout=ms=>{clearTimeout(timer);timer=setTimeout(()=>silent.abort(),ms);};
+            try {
+              if (hasImages && !supportsImages(model) && !described) {
+                send(JSON.stringify({ status: 'Vision fallback: reading photos…' }));
+                for (let i = 0; i < history.length; i++) {
+                  if (!history[i].images.length) continue;
+                  const notes = (await Promise.all(history[i].images.map(url => describe(history[i].content, [url], limit)))).join("\n\n");
+                  prepared[i].content += `\n\n<photo_descriptions>\n${notes}\n</photo_descriptions>`;
+                  if (i === history.findLastIndex(m => m.role === 'user')) send(JSON.stringify({ notes }));
+                }
+                described = true;
               }
-              described = true;
-            }
-            send(JSON.stringify({ status: `Using ${label(model)}…` }));
-            armTimeout(firstResponseBudget(model,manual,policy.fast));
-            const stream = await client.chat.completions.create({
-              model,
-              messages: [{ role: 'system', content: system(model,searched) }, ...(supportsImages(model) ? nativeMessages() : prepared)],
-              ...modelOptions(model,{think:route.think,temperature:academic||policy.type?0.2:(route.think||hasImages?0.6:0.3)}),
-              max_tokens: policy.fast?4096:model===KIMI?16384:studyPlan&&studyPlan.depth!=='brief'?(model===HYDROGEN?16384:12000):route.think?12000:academic&&grounding?.topics.length>4?12000:8192,
-              stream: true,
-            }, { signal: AbortSignal.any([silent.signal, limit]), maxRetries: 0 });
-            finishReason=null;
-            for await (const chunk of stream) {
-              if(chunk.usage)usage=chunk.usage;
-              const choice=chunk.choices?.[0];
-              if(choice?.finish_reason)finishReason=choice.finish_reason;
-              const delta=choice?.delta;
-              if (delta?.content || delta?.reasoning_content) armTimeout(manual?90000:60000);
-              if (typeof delta?.content==='string' && (answer||delta.content.trim())) { if(firstToken===null){selectedModel=model;firstToken=Date.now()-startedAt;send(JSON.stringify({model,requestedModel:requested}));console.info('Model answered:',JSON.stringify({requested,actual:model}));}answer += delta.content; if (!qualityMode) send(JSON.stringify(delta.content)); }
-            }
-            truncated=finishReason!=='stop';
-            if (!answer.trim()){
-              answer='';firstToken=null;selectedModel=undefined;
-              throw new Error('the model did not reply');
-            }
-            modelHealth(client).delete(model);
-            break;
-          } catch (err) {
-            console.warn('Model failure:',JSON.stringify({model,status:err?.status||null,kind:err?.name||'Error',timedOut:silent.signal.aborted}));
-            rememberModelFailure(client,model,err,limit);
-            if(finishReason==='content_filter')throw Error('Provider declined the response.');
-            if(manual)throw Error(providerFailure(model,silent.signal.aborted?Error('Request timed out'):err));
-            if (answer || model === candidates.at(-1) || limit.aborted) throw err;
-            send(JSON.stringify({ status: `${label(model)} unavailable; trying another model…` }));
-          } finally { clearTimeout(timer); }
+              send(JSON.stringify({ status: `Using ${label(model)}…` }));
+              const wait=startBudget(firstResponseBudget(model,manual,policy.fast),270000-(Date.now()-startedAt),candidates.length-index);
+              if(limit.aborted||wait<500)throw Error('Request timed out');
+              armTimeout(wait);
+              const options=retry==='minimal'?{ndMinimal:true}:modelOptions(model,{
+                think:!retry&&route.think,temperature:academic||policy.type?0.2:(route.think||hasImages?0.6:0.3)
+              });
+              const stream = await client.chat.completions.create({
+                model,
+                messages: [{ role: 'system', content: system(model,searched) }, ...(supportsImages(model) ? nativeMessages() : prepared)],
+                ...options,
+                max_tokens: retry==='direct'?16384:policy.fast?4096:model===KIMI?16384:studyPlan&&studyPlan.depth!=='brief'?(model===HYDROGEN?16384:12000):route.think?12000:academic&&grounding?.topics.length>4?12000:8192,
+                stream: true,
+              }, { signal: AbortSignal.any([silent.signal, limit]), maxRetries: 0 });
+              finishReason=null;
+              for await (const chunk of stream) {
+                if(chunk.usage)usage=chunk.usage;
+                const choice=chunk.choices?.[0];
+                if(choice?.finish_reason)finishReason=choice.finish_reason;
+                const delta=choice?.delta;
+                // Hidden reasoning and keepalives are not a visible response.
+                if(delta?.reasoning_content||delta?.reasoning)reasoning=true;
+                if(finishReason==='content_filter')throw Error('Filtered');
+                if(typeof delta?.content==='string'&&delta.content.trim())armTimeout(manual?90000:60000);
+                if(typeof delta?.content==='string'&&(answer||delta.content.trim())){
+                  if(firstToken===null){
+                    selectedModel=model;
+                    firstToken=Date.now()-startedAt;
+                    if(!qualityMode)publishAuthor();
+                  }
+                  answer+=delta.content;
+                  if(!qualityMode)send(JSON.stringify(delta.content));
+                }
+              }
+              truncated=finishReason!=='stop';
+              if (!answer.trim()){
+                answer='';firstToken=null;selectedModel=undefined;
+                throw Object.assign(Error('No visible answer'),{empty:true});
+              }
+              modelHealth(client).delete(model);
+              publishAuthor();
+              break generation;
+            } catch (err) {
+              const issue=diagnose(err,{timedOut:silent.signal.aborted,finish:finishReason,reasoning});
+              console.warn('Model failure:',JSON.stringify({model,status:issue.status,kind:issue.kind,retry}));
+              if(!answer&&!retry&&issue.retry&&!limit.aborted&&Date.now()-startedAt<240000){
+                retry=issue.retry;
+                send(JSON.stringify({status:retry==='minimal'?'Retrying with standard options…':'Retrying for a direct answer…'}));
+                continue;
+              }
+              failures.push({name:label(model),...issue});
+              rememberModelFailure(client,model,err,limit);
+              if(issue.status===401)denied.add(model===HYDROGEN?'google':'nvidia');
+              // Only a hidden draft can be replaced. Once a token reaches the UI
+              // an interrupted response must remain attributed to its real author.
+              const blocked=issue.kind==='filtered';
+              if(qualityMode&&!blocked&&answer&&(!buffered||answer.length>buffered.answer.length)){
+                buffered={answer,selectedModel,firstToken,usage};
+              }
+              const next=candidates.slice(index+1).some(m=>!denied.has(m===HYDROGEN?'google':'nvidia'));
+              if(blocked||manual||authorSent||limit.aborted||!next){
+                if(qualityMode){
+                  if(blocked){answer='';selectedModel=undefined;firstToken=null;}
+                  else if(buffered){({answer,selectedModel,firstToken,usage}=buffered);publishAuthor();}
+                }
+                failure=failureText(failures,manual);
+                throw err;
+              }
+              answer='';selectedModel=undefined;firstToken=null;
+              send(JSON.stringify({ status: label(model)+' unavailable. Trying another model…' }));
+              break;
+            } finally { clearTimeout(timer); }
+          }
         }
+        if(!answer){failure=failureText(failures,manual);throw Error('No candidates');}
+        phase='review';
         stages.generationMs=Date.now()-generationStarted;
         if (qualityMode && answer && !limit.aborted) {
           // Academic text has its own claim/source audit. Keep artifact formatting review.
@@ -641,7 +697,7 @@ const handler = async (request) => {
               client,model:selectedModel,prepared:reviewContext,answer,signal:limit,startedAt,send,truncated,systemPrompt:system(selectedModel,searched),
               plan:policy.plan,type:policy.type,reviewers,label,validateFormat:contract?text=>contractIssues(text,contract):null,allowTableFix:!academic&&!policy.transformation,
               studyPlan,educational:policy.educational,originalAsk:task,deadlineMs:academic?180000:225000
-            });
+            }).catch(()=>({answer,issues:[],reviewed:false}));
             stages.reviewMs=Date.now()-reviewStart;
             if(checked.repaired)truncated=false;
             answer=contract?checked.answer:globalThis.NemotronDesign.applyRequirements(checked.answer,task);
@@ -694,12 +750,15 @@ const handler = async (request) => {
           success=!truncated;
         }
       } catch (err) {
-        console.warn('Chat failure:',JSON.stringify({status:err?.status||null,kind:err?.name||'Error',model:selectedModel||null}));
-        const why = finishReason==='content_filter'?'The provider declined this request.':manual&&String(err.message).includes('manual model selection was respected')?err.message:limit.aborted?'Request reached its execution limit.':'The request could not finish. Retry or check your provider settings.';
+        const why = failure || (limit.aborted?'The server time limit was reached. Split the request or try Instant mode.':
+          phase==='review'?'The answer check was interrupted. The draft may be incomplete.':
+          phase==='preparation'?'Could not prepare the request. Try a new chat with web search off.':
+          'No answer was received. Check model availability or try Auto.');
+        console.warn('Chat failure:',JSON.stringify({phase,model:selectedModel||null}));
         // Never present an unfinished buffered draft as verified evidence.
         if(qualityMode&&answer&&!delivered&&grounding){answer=stripUnapprovedOccurrences(answer,{occurrences:[]});answer+='\n\n_Evidence review was interrupted; this draft is not source-verified._';}
         // save what there is, so a closed browser doesn't wait for ever
-        await keepAnswer(`${answer}\n\n_The answer stopped early: ${why}. Send your message again._`.trim());
+        await keepAnswer(`${answer}\n\n_The answer stopped early: ${why}_`.trim());
         if (qualityMode && answer && !delivered) send(JSON.stringify(answer));
         send(JSON.stringify({ error: why }));
       }
@@ -744,7 +803,7 @@ function exactMath(question){
   const num=x=>/^\d+$/.test(x)?Number(x):['zero','one','two','three','four','five','six','seven','eight','nine','ten'].indexOf(x);
   if(coin&&/\bfair\b/.test(q)&&!/\b(?:dependent|correlated|biased|unfair)\b/.test(q)){const k=num(coin[1]),n=num(coin[2]);if(n>=0&&n<=1000&&k>=0&&k<=n){let c=1n;for(let i=1;i<=Math.min(k,n-k);i++)c=c*BigInt(n-i+1)/BigInt(i);let d=1n<<BigInt(n),a=c,b=d;while(b){[a,b]=[b,a%b];}out.push({kind:'exact binomial probability',assumption:'independent fair tosses',n,k,fraction:(c/a)+'/'+(d/a),unsimplified:c+'/'+d});}}
   const eggs=q.match(/\b(\d{1,3}|one|two|three|four|five)[ -]+eggs?\b/),floors=q.match(/\b(\d{1,6})[ -]+floors?\b/);
-  if(eggs&&floors&&/\b(?:drop|dropping|worst.case|optimal)\b/.test(q)){const e=num(eggs[1]),f=Number(floors[1]);if(e>=1&&e<=32&&f>=1&&f<=100000){const dp=Array(e+1).fill(0);let m=0,prev=0;while(dp[e]<f){prev=dp[e];for(let i=e;i>=1;i--)dp[i]=Math.min(Number.MAX_SAFE_INTEGER,dp[i]+dp[i-1]+1);m++;}out.push({kind:'egg-drop minimax recurrence',eggs:e,floors:f,minimumWorstCaseDrops:m,previousCapacity:prev,capacity:dp[e],recurrence:'F(m,e)=F(m-1,e-1)+F(m-1,e)+1; F(0,e)=F(m,0)=0'});}}
+  if(eggs&&floors&&!/\b(?:multiples?|divisible|even floors?|odd floors?|only allowed|restricted|must (?:be|start|drop)|costs?|expected|probabil\w*|different thresholds?)\b/.test(q)&&/\b(?:drop|dropping|worst.case|optimal)\b/.test(q)){const e=num(eggs[1]),f=Number(floors[1]);if(e>=1&&e<=32&&f>=1&&f<=100000){const dp=Array(e+1).fill(0);let m=0,prev=0;while(dp[e]<f){prev=dp[e];for(let i=e;i>=1;i--)dp[i]=Math.min(Number.MAX_SAFE_INTEGER,dp[i]+dp[i-1]+1);m++;}out.push({kind:'egg-drop minimax recurrence',eggs:e,floors:f,minimumWorstCaseDrops:m,previousCapacity:prev,capacity:dp[e],recurrence:'F(m,e)=F(m-1,e-1)+F(m-1,e)+1; F(0,e)=F(m,0)=0'});}}
   return out;
 }
 // Basic deterministic output-contract checks for a SINGLE plain-text task.

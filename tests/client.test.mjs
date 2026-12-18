@@ -112,3 +112,24 @@ test('live model and reviewer labels stay separate from clipboard text',()=>{
  e.dataset.reviewer=e.dataset.model;fn(e,'Only these words',true);
  assert.match(e.children.at(-1).children.at(-1).textContent,/Self-review/);
 });
+
+import '../public/stream.js';
+const appSource=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+const checkProvider=new Script(appSource.slice(appSource.indexOf('function httpStatus('),appSource.indexOf('const saveProblems='))+'\n;checkProvider')
+ .runInNewContext({NemotronStream,AbortController,setTimeout,clearTimeout});
+const streamBody=(...events)=>new Response(events.map(e=>'data: '+(e==='[DONE]'?e:JSON.stringify(e))+'\n\n').join(''));
+test('connection check is temporary and independent of chat, files, web and memory',async()=>{
+ const msg=await checkProvider('ensemble',{},async(url,options)=>{
+   assert.equal(url,'/api/chat');
+   const body=JSON.parse(options.body);
+   assert.deepEqual(body,{messages:[{role:'user',content:'Hi'}],temporary:true,web:false,memory:false,think:false,mode:'instant',modelPreference:'auto'});
+   return streamBody({model:'nvidia/test'},'hello','[DONE]');
+ });
+ assert.match(msg,/Connected · test/);
+});
+test('connection check recognizes an error even inside a successful HTTP response',async()=>{
+ await assert.rejects(checkProvider('auto',{},async()=>streamBody({error:'HTTP 429 quota'},'[DONE]')),/quota/);
+ await assert.rejects(checkProvider('auto',{},async()=>streamBody({model:'test'},'partial')),/complete reply/);
+ await assert.rejects(checkProvider('locked',{},async()=>streamBody({model:'different'},'hello','[DONE]')),/Unexpected model/);
+ await assert.rejects(checkProvider('auto',{},async()=>new Response('denied',{status:403})),/permissions/);
+});

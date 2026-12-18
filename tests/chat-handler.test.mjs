@@ -269,7 +269,7 @@ test('short-form JSON still allows explicitly requested web retrieval, with no a
 });
 test('API release identifier does not expose configuration values',async t=>{
  setup(t);const res=await chat.fetch(new Request('https://example.test/api/chat'));
- const json=await res.json();assert.equal(json.release,'7.5');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
+ const json=await res.json();assert.equal(json.release,'7.6');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
 });
 test('strict numeric and letter answers are checked even when a model accepts extra prose',async t=>{
  const j=setup(t);
@@ -361,4 +361,92 @@ test('self-contained math keeps the requested heading count, without automatic n
  const result=await j.send(q);
  assert.equal(result.text,j.draft);assert.equal(result.warning,undefined);assert.equal(j.searches.length,0);
  assert.match(j.calls[0].params.messages.at(-1).content,/<computed_results>/);
+});
+
+for (const [status,advice] of [[401,/API key/],[403,/permissions/],[404,/model ID/],[410,/model ID/],[413,/shorter/],[429,/quota/],[503,/unavailable/],[504,/timed out/]]){
+ test('Auto explains HTTP '+status+' without exposing raw provider errors',async t=>{
+   const j=setup(t);
+   j.customStream=()=>{throw Object.assign(Error('Bearer SECRET. PRIVATE PROMPT'),{status});};
+   const r=await j.send('Hello',{modelPreference:'auto'});
+   assert.match(r.problem,new RegExp('HTTP '+status));assert.match(r.problem,advice);
+   assert.doesNotMatch(JSON.stringify(r.events),/SECRET|PRIVATE PROMPT|settings\. Retry/);
+   if(status===401)assert.equal(j.calls.length,2);
+   assert.equal(new Set(j.calls.map(c=>c.params.model)).size,j.calls.length);
+ });
+}
+for (const model of [HYDROGEN,ULTRA,SUPER,KIMI]){
+ test('one minimal retry stays on the selected model and drops unsupported flags for '+model,async t=>{
+   const j=setup(t);
+   j.customStream=p=>{
+     if(j.calls.length===1)throw Object.assign(Error('unsupported parameter reasoning_effort SECRET'),{status:400});
+     return makeStream('Recovered');
+   };
+   const r=await j.send('Hi',{modelPreference:model});
+   assert.equal(r.text,'Recovered');assert.equal(r.model,model);assert.equal(j.calls.length,2);
+   assert.deepEqual(Object.keys(j.calls[1].params).sort(),['max_tokens','messages','model','stream']);
+   assert.deepEqual(j.calls[0].params.messages,j.calls[1].params.messages);
+   assert.ok(j.calls.every(c=>c.params.model===model));
+ });
+}
+test('one direct-answer retry after invisible reasoning without leaking hidden text',async t=>{
+ const j=setup(t);
+ j.customStream=()=>j.calls.length===1?(async function*(){
+   yield {choices:[{delta:{reasoning_content:'PRIVATE ANALYSIS'},finish_reason:'length'}]};
+ })():makeStream('Visible');
+ const r=await j.send('Hi');assert.equal(r.text,'Visible');assert.equal(j.calls.length,2);
+ assert.equal(j.calls[1].params.reasoning_effort,'low');assert.equal(r.model,HYDROGEN);
+ assert.doesNotMatch(JSON.stringify(r.events),/PRIVATE ANALYSIS/);
+});
+test('repeated empty reasoning terminates without a retry loop',async t=>{
+ const j=setup(t);
+ j.customStream=()=>makeStream('','length');const r=await j.send('Hi');
+ assert.equal(j.calls.length,2);assert.match(r.problem,/visible tokens/);assert.equal(r.model,undefined);
+});
+test('an input validation error never triggers a blind retry',async t=>{
+ const j=setup(t);
+ j.customStream=()=>{throw Object.assign(Error('context length exceeded'),{status:400});};
+ const r=await j.send('Hi');assert.match(r.problem,/too large/);assert.equal(j.calls.length,1);
+});
+test('a policy denial in a provider HTTP error ends Auto fallback',async t=>{
+ const j=setup(t);
+ j.customStream=()=>{throw Object.assign(Error('blocked'),{status:400,code:'content_policy_violation'});};
+ const r=await j.send('Hi',{modelPreference:'auto'});
+ assert.match(r.problem,/declined/);assert.equal(j.calls.length,1);
+});
+test('Maximum greets in one call, without drafting or reviewing a greeting',async t=>{
+ const j=setup(t);j.draft='Hello';const r=await j.send('Hi!',{modelPreference:'ensemble'});
+ assert.equal(r.text,'Hello');assert.equal(j.calls.length,1);assert.equal(j.searches.length,0);
+});
+test('old failure notices never become model instructions',async t=>{
+ const j=setup(t);j.draft='Hi';
+ await j.send('',{messages:[user('Last prompt'),{role:'assistant',content:'_The answer stopped early: OLD ERROR_'},user('Hi')]});
+ assert.doesNotMatch(JSON.stringify(j.calls[0].params.messages),/OLD ERROR/);
+});
+test('constrained first probe gets no unrestricted solver result',async t=>{
+ const j=setup(t);j.draft='Answer';
+ const r=await j.send('Find the minimum worst-case drops for two eggs and 90 floors. The first drop must be divisible by 5.');
+ assert.doesNotMatch(JSON.stringify(j.calls[0].params.messages),/minimumWorstCaseDrops/);
+ assert.match(j.calls[0].params.messages.at(-1).content,/"firstStep":5/);
+ assert.doesNotMatch(r.text,/Independent recurrence check/);
+});
+
+test('Auto can discard a broken hidden draft and publishes only the final author',async t=>{
+ const j=setup(t);
+ let streams=0;
+ j.customStream=()=>++streams===1?(async function*(){
+   yield {choices:[{delta:{content:'discard me'}}]};throw Error('interrupted');
+ })():makeStream('{"answer":7}');
+ const r=await j.send('Solve x + 2 = 9. Return JSON only with key answer.',{modelPreference:'auto'});
+ assert.equal(r.text,'{"answer":7}');assert.equal(r.problem,undefined);assert.equal(streams,2);
+ assert.equal(r.events.filter(e=>e?.model).length,1);
+ assert.equal(r.model,j.calls.filter(c=>c.params.stream).at(-1).params.model);
+ assert.doesNotMatch(JSON.stringify(r.events),/discard me/);
+});
+test('a filtered response clears unpublished drafts and stops candidate attempts',async t=>{
+ const j=setup(t);let streams=0;
+ j.customStream=()=>++streams===1?(async function*(){
+   yield {choices:[{delta:{content:'discard me'}}]};throw Error('connection');
+ })():makeStream('blocked draft','content_filter');
+ const r=await j.send('Return only a JSON object with key answer.',{modelPreference:'auto'});
+ assert.match(r.problem,/declined/);assert.equal(r.text,'');assert.equal(r.model,undefined);assert.equal(streams,2);
 });

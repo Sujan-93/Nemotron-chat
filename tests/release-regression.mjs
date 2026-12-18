@@ -7,8 +7,10 @@ import * as providers from '../lib/providers.mjs';
 import {reviewAnswer as actualReview} from '../api/quality.mjs';
 import * as verification from '../lib/verification.mjs';
 import * as tasks from '../lib/tasks.mjs';
-globalThis.ndHarness={study,providers,actualReview,verification,tasks};
+import * as recovery from '../lib/recovery.mjs';
+globalThis.ndHarness={recovery,study,providers,actualReview,verification,tasks};
 const stubs=`
+const {diagnose,failureText,startBudget}=globalThis.ndHarness.recovery;
 const {numberedTasks,selfContained,externalRequest,workPlan,planHints}=globalThis.ndHarness.tasks;
 const {taskType, taskGuide, reviewCandidates}=globalThis.ndHarness.verification;
 const { HYDROGEN, providerClient, makeProviderClient }=globalThis.ndHarness.providers;

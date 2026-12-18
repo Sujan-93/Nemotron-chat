@@ -269,7 +269,7 @@ test('short-form JSON still allows explicitly requested web retrieval, with no a
 });
 test('API release identifier does not expose configuration values',async t=>{
  setup(t);const res=await chat.fetch(new Request('https://example.test/api/chat'));
- const json=await res.json();assert.equal(json.release,'7.6');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
+ const json=await res.json();assert.equal(json.release,'7.7');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
 });
 test('strict numeric and letter answers are checked even when a model accepts extra prose',async t=>{
  const j=setup(t);
@@ -449,4 +449,50 @@ test('a filtered response clears unpublished drafts and stops candidate attempts
  })():makeStream('blocked draft','content_filter');
  const r=await j.send('Return only a JSON object with key answer.',{modelPreference:'auto'});
  assert.match(r.problem,/declined/);assert.equal(r.text,'');assert.equal(r.model,undefined);assert.equal(streams,2);
+});
+
+for(const web of [false,true])test('no web instruction skips unnecessary academic checks on multi-part work, web='+web,async t=>{
+  const j=setup(t);
+  j.draft=j.revision='# Challenge 1\nThe answer is 1/2.\n# Challenge 2\nThere are 2 passing students.';
+  const q='Do not use web search. Verify your calculations.\nCHALLENGE 1 — Probability\nCalculate the probability of heads for one fair coin. Give two independent methods.\nCHALLENGE 2 — Examination\nGiven two passes out of four, calculate the number of passes. Can causation be established?';
+  const r=await j.send(q,{web,mode:'collaborate',think:true});
+  assert.equal(r.status,200);assert.equal(j.searches.length,0);
+  assert.doesNotMatch(r.text,/Academic evidence check|Unresolved evidence/);
+  assert.ok(r.text.includes('1/2'));assert.equal(r.model,HYDROGEN);
+  assert.ok(j.calls.every(c=>!JSON.stringify(c.params).includes('<academic_evidence>')));
+});
+test('absence of web lookup still preserves a real source request',async t=>{
+  const j=setup(t);j.draft='This evidence is missing.';
+  await j.send('Explain the 7 layers of the OSI model. Cite the textbook. Do not use web search.');
+  assert.equal(j.searches.length,0);
+  assert.ok(j.calls.some(c=>JSON.stringify(c.params).includes('<academic_evidence>')));
+});
+test('web prohibitions block retrieval even for current facts and research mode',async t=>{
+ const j=setup(t);j.draft='A live check is required.';
+ await j.send('What is the current price of petrol? Do not use web search.',{web:true,mode:'research'});
+ assert.equal(j.searches.length,0);
+});
+test('five graded challenges with verification and web disabled stay self contained',async t=>{
+ const j=setup(t);
+ const q=`Do not use web search. Verify all your calculations. Do not invent information.
+CHALLENGE 1 — LOGICAL REASONING (20 marks)
+You have two identical eggs and a 104-floor building. The first drop must be from a floor divisible by 5. Determine the minimum worst-case drops and prove the result.
+CHALLENGE 2 — CONDITIONAL PROBABILITY (20 marks)
+Given four red, three blue and two green balls, calculate a conditional probability using two independent methods.
+CHALLENGE 3 — ADVANCED C PROGRAMMING (20 marks)
+Write a complete, compilable C17 program to count all distinct index pairs whose sum equals a target in a sorted array.
+CHALLENGE 4 — ALGORITHM ANALYSIS (20 marks)
+Analyze a loop algorithm where i doubles after each iteration.
+CHALLENGE 5 — CRITICAL THINKING AND DATA ANALYSIS (20 marks)
+Two teaching methods produced different examination results. Can causation be established?
+FINAL RESPONSE REQUIREMENTS
+Use exactly five main headings. Verify the solution. Do not fabricate citations.`;
+ j.draft=j.revision='# Challenge 1\n15 drops.\n# Challenge 2\nSee the two derivations.\n# Challenge 3\n~~~c\nint main(void){return 0;}\n~~~\n# Challenge 4\nLinear.\n# Challenge 5\nUnknown.';
+ const r=await j.send(q,{modelPreference:'ensemble',think:true,web:false});
+ assert.equal(r.status,200);assert.equal(j.searches.length,0);
+ assert.ok(r.text.includes('15 drops'));
+ assert.doesNotMatch(r.text,/Academic evidence check|Unresolved evidence checks/);
+ const calls=JSON.stringify(j.calls.map(c=>c.params.messages));
+ assert.doesNotMatch(calls,/<academic_evidence>/);
+ assert.match(calls,/Derive each result independently/);assert.match(calls,/Do not infer how groups/);
 });

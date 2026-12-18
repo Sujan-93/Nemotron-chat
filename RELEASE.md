@@ -1,4 +1,4 @@
-# Nemotron Desk V7.6
+# Nemotron Desk V7.7
 
 Start with UPGRADE.md. This version keeps the existing provider IDs, PostgreSQL schema and dependency lockfile. No new service is required.
 
@@ -8,7 +8,7 @@ Open chat settings from the model name and select **Test connection**. This send
 
 | Result | What to check |
 | --- | --- |
-| Site or settings look old | Open /api/chat and confirm release 7.6. Check the Vercel production deployment, project root and branch. Reload the page. |
+| Site or settings look old | Open /api/chat and confirm release 7.7. Check the Vercel production deployment, project root and branch. Reload the page. |
 | HTTP 401 or 403 before chatting | Check the private workspace key and any deployment access controls. |
 | Provider HTTP 401 or 403 | Verify NVIDIA_API_KEY for NVIDIA-hosted models or GEMINI_API_KEY / GOOGLE_API_KEY for Gemini and your model permissions in the production environment. Redeploy after changing variables. |
 | Provider HTTP 404 or 410 | Check the exact model ID and its availability on the configured endpoint. |
@@ -19,7 +19,26 @@ Open chat settings from the model name and select **Test connection**. This send
 
 A configured key flag means a setting is present. It does not validate access, provider availability or billing. Never post key values or a database URL in a support message.
 
-## What's new
+## Changes in V7.7
+
+The new start screen has one question, a single input and three shortcuts. The sidebar stays closed on first use. It remembers the desktop layout on this browser. Open the model menu for chat settings, or select the short label under an answer to inspect the actual model. The dotted clock toggles temporary chat. Temporary chats are excluded from saved history and use no memory. They can remain visible until the page is reloaded.
+
+| Action | Shortcut |
+| --- | --- |
+| Search titles | Ctrl+K |
+| Start a conversation | Ctrl+Shift+O |
+| Open workspace | Ctrl+Shift+K |
+| Choose a tool | Type / and use the arrow keys, then Enter or Tab |
+| Dismiss a menu | Escape |
+
+Use Command in place of Ctrl on macOS where the browser permits it. Browser shortcuts and clipboard permissions may vary.
+
+- Long threads are assembled offscreen and inserted once. Short plain replies skip Markdown parsing. A lightweight fallback keeps common headings, tables, lists and code readable if the formatting CDN is unavailable. Full Markdown and some file features still require external libraries.
+- Self-contained reasoning tasks respect requests to avoid web searches. A positive request for a textbook or citations still receives source checks. No search runs when web access is disabled.
+- For independent methods the model receives guidance to recompute the result separately. For causal comparisons it is reminded to distinguish observed groups from assumptions about assignment.
+- The C review looks for one common test mistake where printf displays an expected value twice. This is a limited static check. It does not execute generated code or certify an answer.
+
+## Retained behavior
 
 - Auto can use a backup after a failed helper or interrupted hidden draft. Visible partial responses stay with the original author. Manual selection keeps the chosen text model. A rejected optional setting or a reasoning budget exhausted before visible output can trigger one same-model retry. Retries consume quota. A refusal stops fallback.
 - Hidden thinking no longer keeps resetting the first visible token deadline. Greetings skip parallel drafts even in Maximum. Error notices stay out of future model prompts. Connection failures are distinguished from input, access and quota errors.

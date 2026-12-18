@@ -11,7 +11,7 @@ import * as recovery from '../lib/recovery.mjs';
 globalThis.ndHarness={recovery,study,providers,actualReview,verification,tasks};
 const stubs=`
 const {diagnose,failureText,startBudget}=globalThis.ndHarness.recovery;
-const {numberedTasks,selfContained,externalRequest,workPlan,planHints}=globalThis.ndHarness.tasks;
+const {numberedTasks,selfContained,externalRequest,sourceIntentText,webForbidden,workPlan,planHints}=globalThis.ndHarness.tasks;
 const {taskType, taskGuide, reviewCandidates}=globalThis.ndHarness.verification;
 const { HYDROGEN, providerClient, makeProviderClient }=globalThis.ndHarness.providers;
 const { studyPlanFor, studyInstructions, accuracyPolicyFor, unitNumber }=globalThis.ndHarness.study;

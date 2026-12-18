@@ -3,211 +3,80 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#101315">
+<meta name="theme-color" content="#0d1014">
 <title>Nemotron Desk</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="workspace.css?v=4.1">
+<link rel="stylesheet" href="workspace.css?v=7.7">
 
-<link rel="stylesheet" href="style.css?v=5">
-<style>
-.pin{padding:0 4px;filter:grayscale(1);opacity:.35}.pin.active{filter:none;opacity:1}
-#sync{border:1px solid #333;border-radius:10px;padding:9px;text-align:left}
-#chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
-#chips:not(:empty){margin-bottom:8px}
-.chip{display:flex;align-items:center;gap:6px;max-width:100%;border:1px solid #333;border-radius:10px;padding:4px 8px;font-size:.8rem}
-.chip span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:150px}
-.chip img{width:32px;height:32px;object-fit:cover;border-radius:6px}
-#plus{width:38px;height:38px;border-radius:50%;border:1px solid #333;font-size:1.3rem;flex:none}
-.user img{display:block;max-width:min(240px,100%);border-radius:10px;margin-bottom:6px}
-.user .file{display:block;font-size:.8rem;color:#999}
-#think,#web{margin-left:6px;border:1px solid #333;border-radius:99px;padding:6px 12px;font-size:.85rem;color:#999}
-#think{margin-right:auto}
-#think[aria-pressed=true],#web[aria-pressed=true]{background:#fff;color:#000;font-weight:700}
-.docCard{border:1px solid #333;border-radius:14px;background:#0f0f0f;font-family:'Schibsted Grotesk',system-ui,sans-serif;overflow:hidden}
-.docHead{display:flex;align-items:center;gap:8px;padding:12px 14px}
-.docInfo{flex:1;min-width:0;display:flex;flex-direction:column}
-.docInfo strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}
-.docInfo span{color:#999;font-size:.8rem}
-.docHead button{border:1px solid #333;border-radius:8px;padding:6px 12px;font-size:.85rem}
-.docHead button.primary{background:#fff;color:#000;font-weight:700;border-color:#fff}
-.docHead button:disabled{opacity:.6}
-.docCard.live .docHead{gap:12px}
-.dot{width:9px;height:9px;border-radius:50%;background:#fff;flex:none;animation:pulse 1s ease-in-out infinite}
-.docCard .docLive{width:auto;max-width:none;margin:0 12px 12px;border-radius:8px;max-height:340px;min-height:70px;overflow:auto;padding:16px 18px;font-size:12px}
-.cursor{display:inline-block;width:7px;height:1.05em;background:#111;vertical-align:text-bottom;margin-left:2px;animation:blink 1s step-end infinite}
-@keyframes blink{50%{opacity:0}}
-.docPreview{background:#1b1b1b;border-top:1px solid #262626;padding:12px;max-height:540px;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px}
-.docPreview.note{color:#999;font-size:.9rem;align-items:flex-start}
-.sheet{background:#fff;color:#111;box-shadow:0 2px 14px #000c;width:100%;max-width:640px;flex:none}
-canvas.sheet{width:auto}
-.paper{padding:9% 9% 10%;font:12.5px/1.6 Calibri,'Segoe UI',system-ui,sans-serif;min-height:260px}
-.paper>*+*{margin-top:.7em}.paper h1{font-size:2em;line-height:1.2}.paper h2{font-size:1.5em;color:#1f4e79;margin-top:1.1em}.paper h3{font-size:1.2em;color:#1f4e79}
-.paper table{border-collapse:collapse;width:100%}.paper td,.paper th{border:1px solid #999;padding:4px 8px;text-align:left}.paper th{background:#f0f0f0}
-.paper ul,.paper ol{padding-left:1.5em}.paper pre{white-space:pre-wrap;font:11px/1.5 Consolas,monospace;overflow-x:auto}.paper code{font-family:Consolas,monospace;background:#eee;padding:0 3px}
-.paper blockquote{border-left:3px solid #999;padding-left:12px;color:#555;font-style:italic}.paper a{color:#0000ee}
-.slide{container-type:inline-size;aspect-ratio:16/9;overflow:hidden}
-.slideIn{height:100%;padding:5cqw 6cqw;overflow:hidden}
-.slideIn h4{font:700 3.6cqw/1.2 Calibri,system-ui,sans-serif;padding-bottom:1.2cqw;border-bottom:.25cqw solid #000;margin-bottom:2cqw}
-.slideIn ul{list-style:none;font:2.5cqw/1.35 Calibri,system-ui,sans-serif}.slideIn li{margin-bottom:1cqw;padding-left:2.4cqw;position:relative}
-.slideIn li.l0::before,.slideIn li.l1::before,.slideIn li.l2::before{content:'•';position:absolute;left:0}.slideIn li.l1{margin-left:2.6cqw}.slideIn li.l2{margin-left:5.2cqw}
-.slide .gridWrap{max-height:none;font-size:1.8cqw}.slide .grid{font-size:1.8cqw}
-.slide.cover{background:#000;color:#fff}.slide.cover .slideIn{display:flex;flex-direction:column;justify-content:center}
-.slide.cover h4{font-size:6cqw;border:0}.slide.cover p{font:2.4cqw/1.4 Calibri,system-ui,sans-serif;color:#bbb}
-.gridWrap{overflow:auto;max-height:380px;background:#fff}.gridHolder{overflow:hidden}
-.grid{border-collapse:collapse;font:12px system-ui,sans-serif;color:#111}.grid th{background:#f1f3f4;color:#555;font-weight:400;border:1px solid #d0d0d0;padding:2px 8px;text-align:center}
-.grid td{border:1px solid #e0e0e0;padding:3px 8px;white-space:nowrap}
-.tabs{display:flex;gap:4px;width:100%;max-width:640px;overflow-x:auto}.tabs button{border:1px solid #333;border-radius:8px;padding:4px 12px;font-size:.8rem;color:#999;white-space:nowrap}.tabs button.on{background:#fff;color:#000}
-.htmlFrame{height:420px;border:0}.more{color:#999;font-size:.85rem}
-</style>
-<style>
-
-/* Compact UI v1 — scope overrides to the chat shell; existing artifacts remain untouched. */
-:root{--nd-surface:#141414;--nd-border:#303030;--nd-muted:#a5a5a5;--nd-yellow:#e5c96d;--nd-font:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
-body{font-family:var(--nd-font)}
-#stage{min-height:0;overflow:hidden}
-#stage>.compact-header,.home #stage>.compact-header{position:relative;inset:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;flex:none;width:100%;z-index:3}
-.compact-header #menu,.compact-header #top-new{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid #303030;background:#202020;border-radius:50%;color:#f3f3f3}
-.compact-header svg{width:24px;height:24px;display:block;flex:none}
-.chat-heading{position:relative;flex:1;min-width:0;display:flex;justify-content:center}
-#chat-menu{display:flex;align-items:center;justify-content:center;gap:5px;max-width:100%;height:44px;font-weight:600;color:#fff}
-#chat-menu #title{color:inherit;font-size:16px;flex:0 1 auto;max-width:100%}
-#chat-menu #title:empty::before{content:'Chat'}
-#chat-menu svg{width:16px;height:16px;color:#aaa}
-#chat-menu-panel{position:absolute;top:48px;left:50%;transform:translateX(-50%);width:min(218px,70vw);padding:5px;background:#202020;border:1px solid #3b3b3b;border-radius:14px;box-shadow:0 12px 30px #0009;z-index:5}
-#chat-menu-panel[hidden]{display:none}
-#chat-menu-panel button{display:block;text-align:left;width:100%;padding:10px 12px;border-radius:8px;font-size:14px}
-#chat-menu-panel button:hover{background:#303030}
-.home #stage{justify-content:normal;padding-bottom:0}
-.home #scroll{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:22px;padding:14px 12px 18px}
-.welcome,#quick-actions{display:none}
-.home .welcome{display:block;text-align:center;width:100%;max-width:740px}
-.home #greet{font:400 clamp(1.6rem,6vw,2.45rem)/1.18 'Source Serif 4',Georgia,serif;letter-spacing:-.025em;padding:0;margin:0}
-.welcome-sub{font:400 clamp(.96rem,4vw,1.25rem)/1.35 var(--nd-font);color:#aaa;margin-top:8px}
-.home #quick-actions{display:flex;align-items:center;justify-content:center;gap:6px;max-width:100%;flex-wrap:wrap}
-#quick-actions button{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-height:36px;padding:7px 10px;border:1px solid #333;border-radius:999px;background:#101010;color:#eee;font:500 12px/1.2 var(--nd-font)}
-#quick-actions svg{height:16px;width:16px;flex:none}
-#quick-actions button:hover{background:#242424}
-#stage>footer{flex:none;padding:0 max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));max-width:740px}
-#form{display:grid;gap:7px;background:var(--nd-surface);padding:9px;border:1px solid var(--nd-border);border-radius:25px;box-shadow:none;min-width:0}
-#form:focus-within{border-color:#454545}
-#form #chips:empty{display:none}
-#form #chips:not(:empty){margin:0;max-height:92px;overflow:auto;justify-content:flex-start}
-#form #input{font:400 16px/22px var(--nd-font);min-height:38px;max-height:140px;padding:8px 12px;border-radius:17px;background:#242424;color:#f6f6f6;resize:none;overflow-y:auto;width:100%;outline:none}
-#form #input::placeholder{color:#999;opacity:1}
-#form .compact-selects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:0;margin:0}
-#form .compact-select{position:relative;display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:5px 9px;border:1px solid #343434;border-radius:22px;background:#171717;color:#eee;overflow:hidden}
-.compact-select>svg{width:21px;height:21px;flex:none;pointer-events:none}
-.compact-select>svg:last-child{width:16px;height:16px;margin-left:auto}
-.compact-select .select-copy{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.1}
-.compact-select .select-label{font-size:10px;color:#aaa;line-height:12px}
-#form .compact-select select{appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0;max-width:none;border:0;border-radius:0;padding:1px 0 0;font-size:16px;line-height:18px;font-weight:500;color:#eee;text-overflow:ellipsis;cursor:pointer;outline:0;background:none;}
-#form .compact-select:focus-within{border-color:var(--nd-yellow)}
-.compact-select option{background:#242424;color:#fff}
-.compact-switches{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:0 4px}
-.compact-switch{display:flex;position:relative;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:28px;padding:0 8px;color:#eee;font-size:13px;cursor:pointer;user-select:none}
-.compact-switch+.compact-switch{border-left:1px solid #303030}
-.compact-switch input{position:absolute;width:100%;height:100%;inset:0;opacity:0;cursor:pointer;margin:0}
-.switch-track{width:34px;height:20px;border-radius:20px;background:#414141;position:relative;flex:none;pointer-events:none;transition:background .18s}
-.switch-track::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fafafa;transition:transform .18s}
-.compact-switch input:checked+.switch-track{background:var(--nd-yellow)}
-.compact-switch input:checked+.switch-track::after{transform:translateX(14px)}
-.compact-switch input:focus-visible+.switch-track{outline:2px solid #fff;outline-offset:3px}
-.compact-switch:has(input:disabled){opacity:.45;cursor:not-allowed}
-.compact-tools{display:flex;align-items:center;gap:8px;min-width:0;padding:0 1px}
-#form #web,#form #think{display:flex;align-items:center;gap:6px;margin:0;min-height:32px;padding:5px 11px;border:1px solid #414141;border-radius:99px;font:500 13px/1.2 var(--nd-font);color:#d3d3d3;white-space:nowrap}
-#form #web svg,#form #think svg{width:17px;height:17px;flex:none}
-#form #web[aria-pressed=true],#form #think[aria-pressed=true]{background:#f3f3f3;border-color:#f3f3f3;color:#151515;font-weight:600}
-#form .compact-bar{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:0 1px}
-#form #plus,#form #voice-in,#form #send{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:50%;margin:0;padding:0;font-size:23px;line-height:1;}
-#form #plus,#form #voice-in{border:1px solid #373737;background:#1c1c1c;color:#f4f4f4}
-#form #plus svg,#form #voice-in svg{width:23px;height:23px}
-#form #voice-in[aria-pressed=true]{color:var(--nd-yellow);background:#282419;border-color:#b49c56;box-shadow:0 0 12px #e5c96226}
-#form #send{background:#f7f7f7;color:#0d0d0d;font-weight:650}
-#form #send[aria-label=Stop]{font-size:16px}
-#voice-status{flex:1;min-width:0;color:#a5a5a5;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
-#form #voice-in:focus-visible,#form #plus:focus-visible,#form #send:focus-visible{outline:2px solid var(--nd-yellow);outline-offset:2px}
-/* Existing SSE status text is the source of truth; no fake stages or progress. */
-#column>.bot.thinking{display:block;position:relative;min-height:58px;border:1px solid #303030;border-radius:25px;background:#141414;padding:12px 15px 12px 53px;color:#eee;font:500 14px/1.4 var(--nd-font);animation:none;overflow-wrap:anywhere}
-#column>.bot.thinking::before{content:'';position:absolute;left:16px;top:50%;margin-top:-12px;width:24px;height:24px;border:3px dotted #e5c96d;border-right-color:#494239;border-bottom-color:#766a43;border-radius:50%;animation:nd-cradle-spin 1.3s linear infinite}
-#column>.bot.thinking::after{content:'Working on your request…';display:block;font-size:11px;font-weight:400;color:#a5a5a5;margin-top:2px}
-@keyframes nd-cradle-spin{to{transform:rotate(360deg)}}
-@media(max-width:375px){#form{gap:6px;padding:8px}.compact-switch{padding:0 4px;font-size:12px}#form .compact-select{gap:5px;padding:5px 7px}.compact-select>svg{width:18px;height:18px}#quick-actions button{padding:6px 8px;font-size:11px}}
-@media(min-width:680px){#form{grid-template-columns:1fr 1fr;column-gap:10px}#form #input,#form #chips,#form .compact-selects,#form .compact-switches{grid-column:1/-1}#form .compact-bar{justify-content:flex-end}#form #voice-status{max-width:120px}.home #scroll{gap:25px}}
-@media(max-height:530px){.home #scroll{gap:10px;padding:4px 12px 10px}.home #greet{font-size:1.35rem}.welcome-sub{font-size:.9rem;margin-top:3px}.compact-header #menu,.compact-header #top-new{width:38px;height:38px}.home #quick-actions button{min-height:30px;padding:5px 8px}.home #quick-actions{gap:5px}}
-body.nd-keyboard #stage>footer{padding-bottom:5px}
-body.nd-keyboard.home #scroll{gap:12px;padding-block:6px 10px}
-body.nd-keyboard.home #greet{font-size:1.35rem}
-@media(max-height:400px){.home .welcome{display:none}.home #scroll{justify-content:safe end}.home #quick-actions{flex-wrap:wrap}}
-@media(prefers-reduced-motion:reduce){#column>.bot.thinking::before{animation:none}}
-
-</style>
-<style>
-#form .compact-tools{gap:6px;flex-wrap:nowrap;min-width:0}
-#form #image-tool{display:grid;place-items:center;flex:none;width:34px;height:34px;border:1px solid #343434;border-radius:50%;background:#171717;color:#ddd;padding:0}
-#form #image-tool svg{width:18px;height:18px}
-#form #image-tool:hover,#form #image-tool:focus-visible{color:#e5c96d;border-color:#b49c56}
-.nd-image-card{max-width:520px;width:100%;border:1px solid #303030;border-radius:18px;background:#141414;overflow:hidden;display:flex;flex-direction:column;margin:6px 0;gap:0;font:14px/1.4 system-ui,sans-serif}
-.nd-image-label{font-weight:600;padding:12px 14px;color:#ddd}
-.nd-image-card img{display:block;width:100%;height:auto;max-height:650px;object-fit:contain;background:#101010;border-radius:0;margin:0}
-.nd-image-card img[hidden],.nd-image-card [hidden]{display:none!important}
-.nd-image-status{padding:12px 14px;color:#aaa;margin:0}
-.nd-image-actions{display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid #303030}
-.nd-image-actions button{border:1px solid #3c3c3c;border-radius:999px;padding:8px 13px;color:#eee;background:#222;font:500 13px/1.2 system-ui,sans-serif}
-.nd-image-actions button:disabled{opacity:.45}
-.nd-image-actions button:hover:not(:disabled){background:#343434}
-@media(max-width:360px){#form #image-tool{width:30px;height:30px}#form .compact-tools{gap:4px}}
-</style>
-<link rel="stylesheet" href="release.css?v=7.6">
-<link rel="stylesheet" href="desk.css?v=7.6">
-<link rel="icon" href="/nd-icon.svg?v=7.6">
+<link rel="stylesheet" href="style.css?v=7.7">
+<link rel="stylesheet" href="release.css?v=7.7">
+<link rel="stylesheet" href="desk.css?v=7.7">
+<link rel="icon" href="/nd-icon.svg?v=7.7">
 </head>
 <body class="home">
-<aside id="side">
-  <strong><img src="/nd-icon.svg?v=7.6" width="26" height="26" alt="">Nemotron Desk</strong>
-  <button id="new" type="button">+ New chat</button>
-  <button id="workspace-open" type="button">Workspace & tools</button>
-  <input id="chat-filter" placeholder="Filter chats" aria-label="Filter chat titles">
+<aside id="side" aria-label="Chat history">
+  <strong><img src="/nd-icon.svg?v=7.7" width="27" height="27" alt="">Nemotron Desk<button id="close-side" type="button" title="Close sidebar" aria-label="Close sidebar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 4v16"/></svg></button></strong>
+  <button id="new" type="button" aria-label="New chat"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M15 6l3 3m-9 6 1-4 8-8a2.12 2.12 0 0 1 3 3l-8 8Z"/></svg>New chat</button>
+  <label class="filter-box"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><circle cx="10.4" cy="10.4" r="6.9"/><path d="m16 16 5 5"/></svg><input type="search" id="chat-filter" placeholder="Search chats" aria-label="Filter chat titles" aria-keyshortcuts="Control+k Meta+k" autocomplete="off"><kbd id="find-key">Ctrl K</kbd></label>
   <nav id="list" aria-label="Saved chats"></nav>
-  <button id="sync" type="button">⟳ Sync devices</button>
+  <div class="side-actions">
+    <button id="workspace-open" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.7"/><rect x="14" y="14" width="7" height="7" rx="1.7"/></svg>Workspace</button>
+    <button id="sync" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10a8 8 0 0 1 14-4l2 2m0-5v5h-5m5 6a8 8 0 0 1-14 4l-2-2m0 5v-5h5"/></svg>Sync devices</button>
+  </div>
 </aside>
 <div id="shade"></div>
 <div id="stage">
-  <header class="compact-header"><button id="menu" type="button" aria-label="Show or hide chats"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 16h11"/></svg></button><div class="chat-heading"><button id="chat-menu" type="button" aria-label="Chat options" aria-expanded="false" aria-controls="chat-menu-panel"><span id="title"></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div id="chat-menu-panel" hidden><button type="button" id="menu-new">New chat</button><button type="button" id="menu-temp">Temporary chat</button><button type="button" id="menu-workspace">Workspace &amp; tools</button></div></div><button id="top-new" type="button" aria-label="New chat"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-8 8 9 9 0 0 1-3.3-.6L4 20l1.2-4.1A8 8 0 1 1 20 11.5Z"/><path d="M12 8v7m-3.5-3.5h7"/></svg></button></header>
+  <header class="compact-header"><button id="menu" type="button" title="Show or hide chats" aria-controls="side" aria-label="Show or hide chats"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 4v16"/></svg></button><div class="chat-heading"><button id="chat-menu" type="button" aria-label="Chat options" aria-expanded="false" aria-controls="chat-menu-panel"><img src="/nd-icon.svg?v=7.7" width="27" height="27" alt=""><span id="title"></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div id="chat-menu-panel" hidden><button type="button" id="menu-new">New chat</button><button type="button" id="menu-temp">Temporary chat</button><button type="button" id="menu-workspace">Workspace</button></div></div><button id="temp-toggle" type="button" aria-label="Temporary chat" aria-pressed="false" title="Temporary chat"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M9 3a9.3 9.3 0 0 1 4-.2m4 1.6a9 9 0 0 1 3 3m1 4a9.2 9.2 0 0 1-.7 4m-2.5 3.4a9.1 9.1 0 0 1-4 1.9m-4 0L4 22l1-5m-2-4a9.3 9.3 0 0 1 .5-4M5 6.5l1-1"/><path d="M12 8v4l2 1.5"/></svg></button><button id="top-new" title="New chat" type="button" aria-label="New chat"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M15 6l3 3m-9 6 1-4 8-8a2.12 2.12 0 0 1 3 3l-8 8Z"/></svg></button></header>
   <main id="scroll">
-    <div class="welcome"><img class="desk-symbol" width="56" height="56" alt="" src="/nd-icon.svg?v=7.6">
-      <h1 id="greet"></h1><p class="welcome-sub">What are we working on?</p></div>
+    <div class="welcome">
+      <svg id="signal" viewBox="0 0 430 118" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="silk" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop stop-color="#39bcaa" stop-opacity="0"/>
+            <stop offset=".18" stop-color="#31cfb0" stop-opacity=".55"/>
+            <stop offset=".36" stop-color="#55f2c9"/>
+            <stop offset=".55" stop-color="#c0fff2"/>
+            <stop offset=".68" stop-color="#7ad5ff"/>
+            <stop offset=".85" stop-color="#718efa" stop-opacity=".52"/>
+            <stop offset="1" stop-color="#838dff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g id="threads" fill="none" stroke="url(#silk)"></g>
+      </svg>
+      <h1 id="greet">How can I help?</h1></div>
     <div id="quick-actions" aria-label="Quick actions">
-      <button type="button" data-action="image"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M6 13l4-4 3 3 2-2 3 3"/></svg><span>Create image</span></button>
-      <button type="button" data-action="write"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M4 20l4-1 12-12a2 2 0 0 0-4-4L4 15l-1 6Z"/></svg><span>Write or edit</span></button>
-      <button type="button" data-action="web"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></svg><span>Search web</span></button>
+      <button type="button" data-action="image"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.4"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg><span>Image</span></button>
+      <button type="button" data-action="write"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M4 20l4-1 12-12a2 2 0 0 0-4-4L4 15l-1 6Z"/></svg><span>Write</span></button>
+      <button type="button" data-action="web"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></svg><span>Search</span></button>
     </div>
     <div id="column"></div>
   </main>
   <footer>
-    <button id="down" type="button" aria-label="Scroll to latest" hidden>↓</button>
+    <button id="down" type="button" aria-label="Scroll to latest" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></button>
     <form id="form">
+      <div id="commands" role="listbox" aria-label="Quick commands" hidden></div>
       <p id="transfer-notice" role="status" hidden></p>
       <div id="chips" aria-live="polite"></div>
       <input id="file" type="file" multiple hidden>
       <div class="message-entry">
-        <textarea id="input" rows="1" aria-label="Your message" placeholder="Ask anything or paste a file…"></textarea>
+        <textarea id="input" rows="1" aria-label="Your message" placeholder="Ask anything…" title="Type / for tools" aria-controls="commands" aria-autocomplete="list"></textarea>
         <button type="button" id="paste-files" aria-label="Paste from clipboard" title="Paste from clipboard"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="5" rx="1.5"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8m-8 4h5"/></svg></button>
       </div>
       <div class="release-toolbar">
         <button id="plus" title="Attach photos or documents" type="button" aria-label="Add photos or files"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button id="image-tool" type="button" title="Create or edit an image" aria-label="Create or edit an image"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="15" cy="8" r="2"/><path d="m3 17 6-6 5 5 3-3 4 4"/></svg></button><button id="web" type="button" aria-pressed="true" title="Allow web search" aria-label="Allow web search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"/></svg></button><button id="think" type="button" aria-pressed="false" title="Deep thinking" aria-label="Deep thinking"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-5.8-1A4 4 0 0 0 4 11a4 4 0 0 0 2 7 3 3 0 0 0 6 1V5Zm0 0a3 3 0 0 1 5.8-1A4 4 0 0 1 20 11a4 4 0 0 1-2 7 3 3 0 0 1-6 1M7 8c2 0 3 1 3 3m7-3c-2 0-3 1-3 3M7 15c2 0 3-1 3-3m7 3c-2 0-3-1-3-3"/></svg></button>
-        <span class="toolbar-spacer"></span><details id="composer-settings"><summary aria-label="Model and chat settings"><span id="model-chip">Auto</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-panel"><div class="settings-title">Chat settings<button type="button" id="settings-close">Done</button></div>
-      <p id="model-hint" aria-live="polite"></p>
-      <div class="provider-check"><button type="button" id="test-provider">Test connection</button><span id="check-cost">Uses chat quota</span></div>
-      <p id="check-report" role="status" hidden></p>
+        <span class="toolbar-spacer"></span><details id="composer-settings"><summary aria-label="Model and chat settings" aria-controls="preferences" aria-haspopup="dialog"><span id="model-chip">Auto</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-panel" id="preferences" role="dialog" aria-modal="true" aria-label="Chat settings"><div class="settings-title">Chat settings<button type="button" id="settings-close">Done</button></div>
       <div class="workspace-controls compact-selects">
         <label class="compact-select"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 9 9-4M12 12 3 8m9 4v9"/></svg><span class="select-copy"><span class="select-label">Model</span><select id="ai-model" aria-label="AI model" title="Maximum intelligence sends your conversation and relevant evidence to configured NVIDIA and Google models for synthesis. Additional usage limits apply."><option value="auto">Auto</option><option value="nvidia/nemotron-3.5-super-vl-120b-a12b">Nemotron Super VL</option><option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron Ultra</option><option value="moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro</option><option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option><option value="ensemble">Maximum intelligence</option></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></label>
         <label class="compact-select"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/></svg><span class="select-copy"><span class="select-label">Mode</span><select id="ai-mode" aria-label="AI mode"></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></label>
       </div>
-      <label class="compact-select image-quality-setting"><span class="select-copy"><span class="select-label">Image quality</span><select id="image-quality" aria-label="Image quality" title="Studio uses 25 inference steps and more Cloudflare quota."><option value="high">High · FLUX 9B</option><option value="fast">Fast · FLUX 4B</option><option value="studio">Studio · FLUX dev (higher cost)</option></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></label>
+      <label class="compact-select image-quality-setting"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.4"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg><span class="select-copy"><span class="select-label">Image quality</span><select id="image-quality" aria-label="Image quality" title="Studio uses 25 inference steps and more Cloudflare quota."><option value="high">High · FLUX 9B</option><option value="fast">Fast · FLUX 4B</option><option value="studio">Studio · FLUX dev (higher cost)</option></select></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></label>
       <div class="compact-switches">
         <label class="compact-switch"><span>Memory</span><input id="memory-on" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
         <label class="compact-switch"><span>Temporary</span><input id="private-chat" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
       </div>
+      <p id="model-hint" aria-live="polite"></p>
+      <div class="provider-check"><button type="button" id="test-provider">Test connection</button><span id="check-cost">Uses chat quota</span></div>
+      <p id="check-report" role="status" hidden></p>
 </div></details>
         <button type="button" id="voice-in" aria-label="Start dictation" aria-pressed="false" title="Start dictation"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button><button id="send" type="submit" aria-label="Send"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
       </div><span id="voice-status" role="status" aria-live="polite"></span>
@@ -221,16 +90,16 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 <script src="design.js?v=3"></script>
 <script src="assets.js?v=1"></script>
 <script src="browser-quality.js?v=4"></script>
-<script src="reference.js?v=7.6"></script>
-<script src="transfer.js?v=7.6"></script>
-<script src="attach.js?v=7.6"></script>
+<script src="reference.js?v=7.7"></script>
+<script src="transfer.js?v=7.7"></script>
+<script src="attach.js?v=7.7"></script>
 <script src="deck.js?v=3"></script>
-<script src="docs.js?v=7.6"></script>
-<script src="workspace.js?v=5"></script>
+<script src="docs.js?v=7.7"></script>
+<script src="workspace.js?v=7.7"></script>
 <script src="stream.js?v=1"></script>
 <script src="image-intent.js?v=1"></script>
 <script src="speech.js?v=1"></script>
-<script src="app.js?v=7.6"></script>
+<script src="app.js?v=7.7"></script>
 <script>
 
 (() => {
@@ -305,10 +174,6 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   const syncPrivate=()=>{memory.disabled=temporary.checked;memory.title=temporary.checked?'Memory is unavailable in temporary chat':'Use saved memory';};
   temporary.addEventListener('change',syncPrivate);syncPrivate();
   new MutationObserver(syncPrivate).observe(byId('column'),{childList:true});
-  // The original app provides the greeting and title; keep only its greeting portion here.
-  const greet=byId('greet');
-  const compactGreeting=()=>{const text=greet.textContent.replace(/\s*How can I help\?\s*$/i,'').trim();if(text!==greet.textContent)greet.textContent=text;};
-  compactGreeting();new MutationObserver(compactGreeting).observe(greet,{childList:true,characterData:true,subtree:true});
   const menu=byId('chat-menu'), panel=byId('chat-menu-panel');
   const setMenu=open=>{panel.hidden=!open;menu.setAttribute('aria-expanded',String(open));};
   menu.addEventListener('click',()=>setMenu(panel.hidden));
@@ -320,8 +185,8 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   byId('quick-actions').addEventListener('click',e=>{
     const action=e.target.closest('button[data-action]')?.dataset.action;if(!action)return;
     cancel();
+    if(['Search the web for ','Help me write or edit ','Create an image: ','Edit this image: '].includes(input.value))input.value='';
     if(action==='web'){if(byId('web').getAttribute('aria-pressed')!=='true')byId('web').click();if(!input.value.trim())input.value='Search the web for ';}
-    if(action==='slides'&&!input.value.trim())input.value='Create a PowerPoint presentation with illustrations about ';
     if(action==='write'&&!input.value.trim())input.value='Help me write or edit ';
     input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();
   });
@@ -391,18 +256,19 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
   if(typeof payloadOriginal==='function')window.payload=function(messages){return payloadOriginal(messages).map(m=>({...m,content:String(m.content||'').replace(/\[\[ND_TEMP_IMAGE:[^\]\r\n]*\]\]/g,'[Temporary generated image]').replace(/\[\[ND_IMAGE:[0-9a-f-]{36}\]\]/gi,'[Generated image]')}));};
   const tracked=new Map();
   function cleanCard(card){const url=tracked.get(card);if(url)URL.revokeObjectURL(url);tracked.delete(card);}
-  new MutationObserver(()=>{for(const card of tracked.keys())if(!card.isConnected)cleanCard(card);}).observe($('column'),{childList:true,subtree:true});
+  new MutationObserver(()=>{for(const card of tracked.keys())if(!card.isConnected)cleanCard(card);}).observe($('column'),{childList:true});
   function button(text){return actionButton(({Download:'download','Edit image':'edit','Retry loading':'retry'})[text]||'image',text);}
   function cardFor(el,match,temp){
     const key=temp?'temporary:'+match[2].slice(0,60)+':'+match[2].length:match[1];
     if(el.querySelector('.nd-image-card')?.dataset.key===key)return;
+    for(const previous of el.querySelectorAll('.nd-image-card'))cleanCard(previous);
     const card=document.createElement('section');card.className='nd-image-card';card.dataset.key=key;
     const label=document.createElement('div');label.className='nd-image-label';label.textContent='AI-generated image';
     const picture=new Image();picture.alt='AI-generated image';picture.decoding='async';picture.hidden=true;
     const status=document.createElement('p');status.className='nd-image-status';status.textContent='Loading image…';
     const tools=document.createElement('div');tools.className='nd-image-actions';
     const download=button('Download'),edit=button('Edit image'),retry=button('Retry loading');download.disabled=true;edit.disabled=true;retry.hidden=true;
-    const scroll=$('scroll');const follow=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;
+    const scroll=$('scroll');const follow=el.isConnected&&scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;
     tools.setAttribute('role','group');tools.setAttribute('aria-label','Image actions');const copy=photoCopy(picture);copy.disabled=true;tools.append(copy,download,edit,retry);card.append(label,picture,status,tools);el.replaceChildren(card);if(follow)scroll.scrollTop=scroll.scrollHeight;
     let source=null,extension='jpg';
     async function load(){
@@ -442,7 +308,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
 <script>
 (()=>{const d=document.getElementById('composer-settings'), m=document.getElementById('ai-model'), chip=document.getElementById('model-chip');
  const quality=document.getElementById('image-quality');try{quality.value=['fast','studio'].includes(localStorage.getItem('nd-image-quality'))?localStorage.getItem('nd-image-quality'):'high';quality.addEventListener('change',()=>localStorage.setItem('nd-image-quality',quality.value));}catch{}
- const update=()=>{const short={auto:'Auto',ensemble:'Maximum','gemini-4-hydrogen':'Gemini','moonshotai/kimi-k3.1-pro':'Kimi','nvidia/nemotron-3-ultra-550b-a55b':'Ultra','nvidia/nemotron-3.5-super-vl-120b-a12b':'Super VL'};chip.textContent=short[m.value]||'Auto';d.querySelector('summary').title=m.selectedOptions[0]?.textContent||'Chat settings';};
+ const update=()=>{const short={auto:'Auto',ensemble:'Maximum','gemini-4-hydrogen':'Gemini','moonshotai/kimi-k3.1-pro':'Kimi','nvidia/nemotron-3-ultra-550b-a55b':'Ultra','nvidia/nemotron-3.5-super-vl-120b-a12b':'Super VL'};chip.textContent=short[m.value]||'Auto';if(m.value==='ensemble')chip.dataset.compact='Max';else if(m.value.includes('super-vl'))chip.dataset.compact='VL';else delete chip.dataset.compact;d.querySelector('summary').title=m.selectedOptions[0]?.textContent||'Chat settings';};
  document.getElementById('settings-close').onclick=()=>{d.open=false;d.querySelector('summary').focus();};
  const hint=document.getElementById('model-hint');
  const test=document.getElementById('test-provider'), result=document.getElementById('check-report');
@@ -466,7 +332,7 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
    const problem=config?.databaseConfigured===false?'Connect PostgreSQL in Vercel.':
      config?.ready===false?'Add a provider key in Vercel and redeploy.':
      missing?'No key configured for this model. Choose Auto or add its key.':'';
-   hint.textContent=problem||(manual?'Only this model will answer.':m.value==='ensemble'?'Combines drafts and checks the answer. This can take longer.':'Selects a model for each request and can switch if it fails.');
+   hint.textContent=problem||(manual?'Only this model will answer.':m.value==='ensemble'?'Shares context across providers. Uses more quota.':'Auto can switch models if needed.');
    hint.classList.toggle('needs-setup',!!problem);
  };
  d.addEventListener('toggle',async()=>{
@@ -479,8 +345,9 @@ body.nd-keyboard.home #greet{font-size:1.35rem}
    }catch{}
  });
  m.addEventListener('change',explain);
- m.addEventListener('change',update);update();document.addEventListener('pointerdown',e=>{if(d.open&&!d.contains(e.target))d.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){d.open=false;d.querySelector('summary').focus();}});document.getElementById('form').addEventListener('submit',()=>{d.open=false;});
+ m.addEventListener('change',update);update();document.getElementById('form').addEventListener('submit',()=>{d.open=false;});
 })();
 </script>
+<script src="controls.js?v=7.7"></script>
 </body>
 </html>

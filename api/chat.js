@@ -1,7 +1,7 @@
 import {diagnose,failureText,startBudget} from '../lib/recovery.mjs';
 // api/chat.js  (Nemotron 3 Ultra, runs on Vercel)
 import OpenAI from 'openai';
-import { numberedTasks, selfContained, externalRequest, workPlan, planHints } from '../lib/tasks.mjs';
+import { numberedTasks, selfContained, externalRequest, sourceIntentText, webForbidden, workPlan, planHints } from '../lib/tasks.mjs';
 import { taskType, taskGuide, reviewCandidates } from '../lib/verification.mjs';
 import { HYDROGEN, providerClient, makeProviderClient } from '../lib/providers.mjs';
 import { studyPlanFor, studyInstructions, accuracyPolicyFor, unitNumber } from '../lib/study.mjs';
@@ -358,24 +358,26 @@ function requestPolicy(ask, mode, think, hasImages=false, web=true, studyPlan=nu
   const q=studyPlan?.task||questionText(ask);
   const group=studyPlan?null:numberedTasks(q);
   const parts=group?.parts||explicitTopics(q), contract=plainContract(q,parts);
-  const sourceRequest=/\b(?:cite|citations?|references?|sources?|according to|look up|search (?:the web|online|for)|web search|browse|research|verify|fact.check|official|published|evidence)\b/i.test(q);
-  const explicitSearch=/\b(?:search (?:the web|online|for)|web search|look up|browse|cite|citations?|verify|fact.check|use (?:current|live|official) (?:sources?|data))\b/i.test(q);
+  const intent=sourceIntentText(q);
+  const offline=webForbidden(q);
+  const sourceRequest=/\b(?:cite|citations?|references?|sources?|according to|look up|search (?:the web|online|for)|web search|browse|research|verify|fact.check|official|published|evidence)\b/i.test(intent);
+  const explicitSearch=/\b(?:search (?:the web|online|for)|web search|look up|browse|cite|citations?|verify|fact.check|use (?:current|live|official) (?:sources?|data))\b/i.test(intent);
   const transformation=/^\s*(?:please\s+)?(?:rewrite|rephrase|proofread|translate|polish|correct (?:the )?grammar|shorten|summari[sz]e (?:this|the following)|format (?:this|the following))\b/i.test(q);
   const changing=!transformation&&(freshPattern.test(q)||/\b(?:price|weather|forecast|exchange rate|availability|opening hours|as of|right now|version|release date)\b/i.test(q));
   const artifact=/\b(?:create|generate|make|prepare|write|export|produce|build)\b[\s\S]{0,100}\b(?:pdf|docx|pptx|powerpoint|slides?|presentation|xlsx|excel|spreadsheet|document|report)\b/i.test(q)||mode==='artifact';
   const type=studyPlan?(studyPlan.kind==='audit'?'audit':'study'):transformation?'':taskType(q,mode);
   const educational=Boolean(studyPlan)||type==='study'||(!transformation&&/\b(?:teach|explain|study guide|tutorial|course notes|learn)\b/i.test(q)&&/\b(?:detailed|in detail|step.by.step|thoroughly|from scratch|comprehensive|deep dive|study guide)\b/i.test(q));
-  const studySources=Boolean(studyPlan?.units.length)&&!localOnly.test(q)&&/\b(?:cite|citations?|sources?|search (?:online|the web)|web search|browse|look up|references?|according to|fact.check)\b/i.test(q);
+  const studySources=Boolean(studyPlan?.units.length)&&!offline&&!localOnly.test(q)&&/\b(?:cite|citations?|sources?|search (?:online|the web)|web search|browse|look up|references?|according to|fact.check)\b/i.test(intent);
   // A request to verify a derivation is not a request for a literature search.
   const framework=numberedPattern.test(q)||Boolean(referenceLead(q));
   const local=!studyPlan&&!transformation&&!artifact&&!changing&&!framework&&
-    (!['research','agent'].includes(mode)||localOnly.test(q))&&selfContained(q,group,type);
+    (!['research','agent'].includes(mode)||offline||localOnly.test(q))&&selfContained(q,group,type);
   const plan=!studyPlan&&!transformation&&!artifact&&!hasImages&&!contract?.json&&
     (group||type||/\b(?:under|at most|fewer than|exactly)\s+\S+\s+(?:words|main headings)\b/i.test(q))?workPlan(q,group):null;
   const academic=!local&&!contract&&(studyPlan?studySources:(!transformation||explicitSearch)&&(framework||mode==='study'||(sourceRequest&&academicHint(q,mode))));
   const attached=/<file\b|<photo_descriptions\b/i.test(ask);
   const complex=Boolean(type)||Boolean(plan)||educational||think||['reasoning','research','agent','collaborate','developer','data'].includes(mode)||/\b(?:prove|derive|debug|refactor|architecture|optimi[sz]e|theorem|backpropagation|algorithmic complexity|research report)\b/i.test(q)||q.length>3500||parts.length>1;
-  const noLookup=localOnly.test(group?.global??q)||/\b(?:do not|don't|never)\s+(?:search|browse|use the web)\b|\b(?:no|without)\s+(?:external sources|web search|internet search)\b/i.test(q);
+  const noLookup=offline||localOnly.test(group?.global??q)||/\b(?:no|without|do not use|don['’]t use)\s+(?:any )?external sources?\b/i.test(q);
   const research=!local&&web&&(!studyPlan||studySources)&&!noLookup&&(!contract||contract.json)&&!calculationOnly(q,ask)&&(!transformation||explicitSearch||['research','agent'].includes(mode))&&(sourceRequest||changing||academic||['research','agent'].includes(mode))&&(!attached||sourceRequest||['research','agent'].includes(mode));
   const fast=!research&&!academic&&!complex&&!artifact&&!contract&&!hasImages&&!attached;
   const lookupParts=group?parts.filter(p=>!localOnly.test(p)&&!noLookup&&
@@ -389,7 +391,7 @@ function firstResponseBudget(model,manual,fast){return manual?(model===HYDROGEN?
 const handler = async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
   if (request.method === 'GET' && new URL(request.url).searchParams.has('image')) return readChatImage(request,new URL(request.url).searchParams.get('image'));
-  if (request.method === 'GET') return jsonResponse({ release:'7.6', nvidia:Boolean(process.env.NVIDIA_API_KEY?.trim()), databaseConfigured:Boolean(process.env.DATABASE_URL||process.env.POSTGRES_URL), images: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN), ready: Boolean(process.env.NVIDIA_API_KEY?.trim()||googleKey()), gemini: Boolean(googleKey()), search: Boolean(process.env.TAVILY_API_KEY) });
+  if (request.method === 'GET') return jsonResponse({ release:'7.7', nvidia:Boolean(process.env.NVIDIA_API_KEY?.trim()), databaseConfigured:Boolean(process.env.DATABASE_URL||process.env.POSTGRES_URL), images: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN), ready: Boolean(process.env.NVIDIA_API_KEY?.trim()||googleKey()), gemini: Boolean(googleKey()), search: Boolean(process.env.TAVILY_API_KEY) });
   if (request.method !== 'POST') return jsonResponse({ error: 'Method Not Allowed' }, 405);
 
   let body, owner;

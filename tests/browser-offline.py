@@ -30,12 +30,12 @@ window.fetch=async (url,opts={})=>{url=String(url);if(url.startsWith('/api/chat?
  if(url.startsWith('/api/chats')){const id=url.split('=')[1];if(opts.method==='PUT')ndSaved[id]=JSON.parse(opts.body);if(opts.method==='GET'||!opts.method)return Response.json(id?(ndSaved[id]?.messages||[]):[]);return Response.json({ok:true});}
  if(url.startsWith('/api/workspace'))return Response.json(opts.method==='POST'?{ok:true}:[]);return Response.json({ok:true});};
 </script>'''.replace('PNG',json.dumps(png),1)
-html=html.replace('/nd-icon.svg?v=7.6','data:image/svg+xml;base64,'+base64.b64encode((root/'nd-icon.svg').read_bytes()).decode())
+html=html.replace('/nd-icon.svg?v=7.7','data:image/svg+xml;base64,'+base64.b64encode((root/'nd-icon.svg').read_bytes()).decode())
 html=html.replace('<head>','<head>'+harness,1)
 errors=[]
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
- for w,h in [(320,568),(390,844),(430,932),(390,390),(768,1024),(1024,768),(1440,900)]:
+ for w,h in [(320,568),(360,740),(390,844),(430,932),(390,390),(768,1024),(820,360),(1024,768),(1440,900)]:
   page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=1,service_workers='block');page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html,wait_until='load');page.wait_for_selector('#form');page.wait_for_timeout(150)
   bounds=page.locator('#form').bounding_box();assert bounds['height']<=125,(w,bounds);assert bounds['x']>=0 and bounds['x']+bounds['width']<=w+1,(w,bounds)
   send=page.locator('#send').bounding_box();assert send['x']+send['width']<=w+1,(w,send)
@@ -93,6 +93,14 @@ with sync_playwright() as p:
  assert page.evaluate('checkClipboard()')
  print('PASS clipboard, Word text, image, table, retry and connection test isolation',flush=True)
  page.close()
+ for scenario in ['layout','keys','voice','workspace','read','flow','history','tools']:
+  for w,h in ([(320,568),(390,844),(390,390),(768,1024),(1024,768),(1440,900)] if scenario in ['layout','flow','keys'] else [(390,844)]):
+   page=browser.new_page(viewport={'width':w,'height':h},service_workers='block')
+   page.on('pageerror',lambda e:errors.append(str(e)))
+   page.set_content(html,wait_until='load')
+   page.add_script_tag(content=(root.parent/'tests/interaction-browser.js').read_text(encoding='utf8'))
+   print('PASS',w,h,page.evaluate('(s)=>interactionChecks(s)',scenario),flush=True)
+   page.close()
  assert not errors,errors
  browser.close()
 print('Offline browser checks complete. API, storage and speech simulated; CDNs not loaded. No real provider calls.')

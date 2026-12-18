@@ -112,13 +112,13 @@ function sync() {
     const saved = await api('GET'), ids = new Set(saved.map(s => s.id));
     // drop chats that were deleted on another device
     if (saved.length < 200) chats = chats.filter(c => c === current || c.dirty || !c.synced || ids.has(c.id));
+    const byChatId = new Map(chats.map(chat=>[chat.id,chat]));
     for (const s of saved) {
-      const local = chats.find(c => c.id === s.id);
+      const local = byChatId.get(s.id);
       if (!local) chats.push({ ...s, messages: null, synced: true });
       else if (!local.pinDirty) local.pinned = s.pinned;
       else savePin(local); // a pin change that didn't reach the database earlier
     }
-    chats.sort(order);
     cache(); list();
   });
 }
@@ -220,9 +220,14 @@ function readButton(getText){
   return b;
 }
 function render(el, md, done) {
-  const stick = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+  const stick = el.isConnected!==false && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
   const { shown, docs } = Docs.extract(md);
-  if(globalThis.marked&&globalThis.DOMPurify)el.innerHTML=DOMPurify.sanitize(marked.parse(shown,{breaks:true,gfm:true}));else el.replaceChildren(...shown.split(/\n\s*\n/).map(t=>make('p','',t)));
+  if(!/[<>*_\x60~#|\[\\\n&:@]/.test(shown)&&!/(?:^ {4}|^\s*(?:\d+[.)]|[+-])\s|^-{3,}$|\bwww\.)/i.test(shown)){
+    el.replaceChildren(make('p','plain',shown));
+  }else if(globalThis.marked&&globalThis.DOMPurify){
+    try{el.innerHTML=DOMPurify.sanitize(marked.parse(shown,{breaks:true,gfm:true}));}
+    catch{el.replaceChildren(make('p','plain',shown));}
+  }else el.replaceChildren(...simpleBlocks(shown));
   el.querySelectorAll('pre').forEach(pre => {
     const box = make('div', 'code');
     pre.replaceWith(box);
@@ -241,24 +246,74 @@ function render(el, md, done) {
     tools.append(copyButton('Copy answer',shown.replace(/\[\[DOC\d+\]\]/g,'').trim()||md),readButton(()=>{const copy=el.cloneNode(true);copy.querySelectorAll('button,.nd-response-actions,.note,.nd-doc-actions').forEach(node=>node.remove());return [...copy.children].map(node=>node.textContent).join('\n')||shown;}));
     if(el.dataset.metric){const rating=actionButton('star','Rate answer');rating.onclick=async()=>{try{await Workspace.rate(el.dataset.metric);}catch{announce('Could not save rating');}};tools.append(rating);}
     if(el.dataset.model){
-      const meta=make('span','nd-model-meta','Model: '+el.dataset.model);
-      const details=[];
-      if(el.dataset.contributors)details.push('Draft input from '+el.dataset.contributors+'.');
-      if(el.dataset.reviewer)details.push(el.dataset.reviewer===el.dataset.model?'Self-review.':'Reviewed by '+el.dataset.reviewer+'.');
-      if(details.length){
-        meta.title=details.join(' ');
-        meta.setAttribute('aria-label',meta.textContent+'. '+meta.title);
-        if(el.dataset.reviewer){
-          const names={'gemini-4-hydrogen':'Gemini','kimi-k3.1-pro':'Kimi','nemotron-3-ultra-550b-a55b':'Ultra','nemotron-3.5-super-vl-120b-a12b':'Super VL'};
-          meta.textContent+=el.dataset.reviewer===el.dataset.model?' · Self-review':' · Reviewed by '+(names[el.dataset.reviewer]||el.dataset.reviewer);
-        }
-      }
+      const meta=make('button','nd-model-meta','Model: '+el.dataset.model);
+      meta.type='button';
+      const names={'gemini-4-hydrogen':'Gemini','kimi-k3.1-pro':'Kimi','nemotron-3-ultra-550b-a55b':'Ultra','nemotron-3.5-super-vl-120b-a12b':'Super VL'};
+      const {model,reviewer,contributors}=el.dataset;
+      if(reviewer)meta.textContent+=reviewer===model?' · Self-review':' · Reviewed by '+(names[reviewer]||reviewer);
+      if(contributors)meta.textContent+=' · Draft input from '+contributors;
+      meta.title=meta.textContent;
+      meta.setAttribute('aria-label',meta.title);
+      meta.setAttribute('data-brief',names[model]||model);
+      meta.setAttribute('aria-expanded','false');
+      meta.onclick=()=>meta.setAttribute('aria-expanded',String(meta.getAttribute('aria-expanded')!=='true'));
       tools.append(meta);
     }
     el.append(tools);
   }
   if (stick) scroller.scrollTop = scroller.scrollHeight;
 }
+// Basic local fallback for a blocked or delayed formatting CDN. All content is
+// assigned as text, even raw HTML. Keep code and tables usable while offline.
+function simpleBlocks(text) {
+  const lines=text.split(/\r?\n/), blocks=[];
+  const inline=(node,value)=>{
+    let cursor=0;
+    for(const m of value.matchAll(/\*\*([^*\n]+)\*\*|`([^`\n]+)`/g)){
+      node.append(value.slice(cursor,m.index),make(m[1]?'strong':'code','',m[1]||m[2]));
+      cursor=m.index+m[0].length;
+    }
+    node.append(value.slice(cursor));
+    return node;
+  };
+  const cells=line=>line.trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim());
+  let i=0;
+  while(i<lines.length){
+    const line=lines[i++], fence=line.match(/^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)/);
+    if(!line.trim())continue;
+    if(fence){
+      const stop=new RegExp('^ {0,3}'+fence[1][0]+'{'+fence[1].length+',}\\s*$');
+      const start=i;
+      while(i<lines.length&&!stop.test(lines[i]))i++;
+      const pre=make('pre','');
+      pre.append(make('code',fence[2]?'language-'+fence[2]:'',lines.slice(start,i).join('\n')));
+      blocks.push(pre);i++;continue;
+    }
+    const heading=line.match(/^(#{1,6})\s+(.+)/);
+    if(heading){blocks.push(inline(make('h'+heading[1].length,''),heading[2]));continue;}
+    if(line.includes('|')&&lines[i]?.includes('|')&&cells(lines[i]).every(c=>/^:?-{3,}:?$/.test(c))){
+      const table=make('table','');
+      const row=(values,tag)=>{
+        const tr=make('tr','');
+        for(const val of cells(values))tr.append(inline(make(tag,''),val));
+        table.append(tr);
+      };
+      row(line,'th');i++;
+      while(i<lines.length&&lines[i].includes('|'))row(lines[i++],'td');
+      blocks.push(table);continue;
+    }
+    if(/^[-*+]\s+/.test(line)){
+      const list=make('ul','');i--;
+      while(i<lines.length&&/^[-*+]\s+/.test(lines[i]))list.append(inline(make('li',''),lines[i++].slice(2)));
+      blocks.push(list);continue;
+    }
+    const start=i-1;
+    while(i<lines.length&&lines[i].trim()&&!/^ {0,3}(?:`{3}|~{3}|#{1,6}\s|[-*+]\s)/.test(lines[i])&&!lines[i].includes('|'))i++;
+    blocks.push(inline(make('p','plain'),lines.slice(start,i).join('\n')));
+  }
+  return blocks;
+}
+
 function photoCopy(img){
   const b=actionButton('copy','Copy image');
   b.onclick=async()=>{
@@ -277,7 +332,7 @@ function bubble(m) {
     if(file)tag.append(copyButton('Copy text from '+name,file.text.replace(/^\s*<reference_design\b[^>]*>[\s\S]*?<\/reference_design>\s*/i,'')));
     el.append(tag);
   }
-  el.append(m.content);
+  el.append(make('span','user-message',m.content));
   const edit=actionButton('edit','Edit / branch');edit.classList.add('edit-prompt');edit.onclick=()=>{if(controller||!current)return;const old=current,index=old.messages.indexOf(m);if(index<0)return;const branch={id:Date.now(),title:old.title+' (branch)',messages:structuredClone(old.messages.slice(0,index)),temporary:!!old.temporary};chats.unshift(branch);show(branch);input.value=m.content;Attach.set([...(m.files||[]),...(m.images||[]).map((image,i)=>({name:'Image '+(i+1),image}))]);resize();input.focus();};el.append(edit);
   return el;
 }
@@ -301,6 +356,8 @@ function list() {
     const row = make('div', chat === current ? 'row on' : 'row');
     const open = make('button', 'open', (chat.temporary?'[Temporary] ':'')+chat.title);
     open.onclick = () => show(chat);
+    open.title=chat.title;
+    if(chat===current)open.setAttribute('aria-current','page');
     const del=actionButton('trash','Delete chat');del.classList.add('del');
     del.setAttribute('aria-label', 'Delete chat');
     del.onclick = () => {
@@ -331,6 +388,7 @@ function list() {
     group = label;
     return [make('p', 'group', label), row];
   }));
+  if(filter&&!$('list').childElementCount)$('list').append(make('p','empty-filter','No matching chats'));
 }
 function show(chat,refreshing=false) {
   if(!refreshing&&chat!==current){
@@ -346,12 +404,14 @@ function show(chat,refreshing=false) {
   if(chat)$('private-chat').checked=!!chat.temporary;
   busy(!!running && running.chat === chat);
   body.classList.toggle('home', !chat);
+  if(!refreshing)$('transfer-notice').hidden=true;
   if (narrow.matches) body.classList.remove('drawer');
-  $('greet').textContent = greeting();
-  column.replaceChildren();
+  $('action-status').hidden=true;
+  document.dispatchEvent(new Event('nd:chat'));
+  const thread=document.createDocumentFragment();
   for (const [i,m] of (chat?.messages||[]).entries()) {
     const el = m.role === 'user' ? bubble(m) : make('div', 'bot', m.content);
-    column.append(el);
+    thread.append(el);
     if(m.role==='assistant'&&failedTurn.test(m.content)){
       const previous=chat.messages[i-1];
       el.textContent='';note(el,m.content.match(failedTurn)[1]);
@@ -360,6 +420,7 @@ function show(chat,refreshing=false) {
     }
     if (m.role === 'assistant') {if(m.model)el.dataset.model=m.model.split('/').pop();render(el,m.content,true);}
   }
+  column.replaceChildren(thread);
   if (running && running.chat === chat) {column.append(running.bot);running.repaint?.();}
   scroller.scrollTop = scroller.scrollHeight;
   list();
@@ -375,10 +436,6 @@ async function open(chat) {
   } catch {
     if (current === chat) column.replaceChildren(make('p', 'note', 'Couldn’t load this chat. Check your connection and reload.'));
   }
-}
-function greeting() {
-  const h = new Date().getHours();
-  return `Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}. How can I help?`;
 }
 function resize() {
   input.style.height = 'auto';
@@ -556,7 +613,7 @@ async function ask(text, items = []) {
 $('form').onsubmit = e => {
   e.preventDefault();
   if (running && running.chat === current) return controller.abort();
-  if (running) return alert('Another chat is still getting its answer. Wait for it to finish.');
+  if (running) return announce('An answer is still running in another chat.');
   if (current && !current.messages) return; // still loading from the database
   const text = input.value.trim();
   const items = Attach.items;
@@ -566,9 +623,11 @@ $('form').onsubmit = e => {
 };
 input.oninput = resize;
 input.onkeydown = e => {
+  if(e.defaultPrevented)return;
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) {
     e.preventDefault();
     if (!controller) $('form').requestSubmit();
+    else if(running?.chat!==current)announce('An answer is still running in another chat.');
   }
 };
 $('new').onclick = $('top-new').onclick = () => show(null);
@@ -582,7 +641,15 @@ $('down').onclick = () => scroller.scrollTo({ top: scroller.scrollHeight, behavi
 for (const id of ['think', 'web']) $(id).onclick = () => $(id).setAttribute('aria-pressed', $(id).getAttribute('aria-pressed') !== 'true');
 $('menu').onclick = () => body.classList.toggle('drawer');
 $('shade').onclick = () => body.classList.remove('drawer');
-narrow.onchange = () => body.classList.toggle('drawer', !narrow.matches);
+function desktopSidebar(){
+  if(narrow.matches)return false;
+  try{
+    const saved=localStorage.getItem('nd-sidebar');
+    if(saved!==null)return saved==='open';
+  }catch{}
+  return chats.length>0;
+}
+narrow.onchange = () => body.classList.toggle('drawer',desktopSidebar());
 
 // keep the composer above the iPhone keyboard
 const fit = () => {
@@ -592,7 +659,7 @@ const fit = () => {
 };
 window.visualViewport?.addEventListener('resize', fit);
 
-body.classList.toggle('drawer', !narrow.matches);
+body.classList.toggle('drawer',desktopSidebar());
 show(null);
 sync();
 $('sync').onclick = setPasscode;

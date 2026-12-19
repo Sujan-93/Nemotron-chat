@@ -1,6 +1,21 @@
-# Nemotron Desk V7.7
+# Nemotron Desk V7.7.1
 
 Start with UPGRADE.md. This version keeps the existing provider IDs, PostgreSQL schema and dependency lockfile. No new service is required.
+
+## Connection recovery in V7.7.1
+
+When a model times out or disconnects, choose **Retry in Instant** on an empty failed reply. It sends the same question and available attachments with deep thinking off for that attempt. It keeps the current web and privacy settings. Maximum runs as Auto for this one send. A named model stays locked. Normal **Retry** still uses the current settings. If a draft is in the composer, send it or clear it before retrying. Missing photos must be attached again after a reload.
+
+- For three or more recognized numbered tasks, optional peer drafts have up to 12 seconds instead of 35. The original tasks and local checks remain available to the main model.
+- On a connection failure or timeout, Auto and Maximum request a direct answer from the next available model. Text recovery omits optional peer notes. A lower thinking budget can affect difficult answers. Check reasoning and code before relying on them.
+- A manually selected model or sole candidate can retry once with lighter settings after a deep request loses its connection or reaches its local timeout before producing an answer. This can consume provider quota. A refusal stops fallback.
+- An active reasoning stream can get up to 30 extra seconds before the first answer token, within the shared 270-second limit. Empty chunks and pings cannot extend the deadline. An aborted stream cannot claim success. A final stop ends the wait even if the connection stays open.
+- The application can replace an interrupted draft that has never been shown. Once visible text has been sent to the browser it will never append a different model's answer to that response.
+- Vercel logs for failed model attempts include model, stage, elapsedMs, waitMs, HTTP status when available and a recognized transport code when reported. The stage distinguishes waiting, reasoning, buffered output and streaming. This diagnostic omits raw exception text and user content.
+
+### Quick test after deployment
+
+Use a fresh temporary chat with Auto, Instant, Deep thinking off and Web off. Ask for the result of 17 + 28 in digits only. Expect 45. Next try a single challenge, then the complete set. If only longer prompts fail, compare timing with deep thinking disabled. If all short prompts fail, use the table below to check the deployment and provider. Changing presets cannot restore an offline service.
 
 ## Diagnose a failed request
 
@@ -8,7 +23,7 @@ Open chat settings from the model name and select **Test connection**. This send
 
 | Result | What to check |
 | --- | --- |
-| Site or settings look old | Open /api/chat and confirm release 7.7. Check the Vercel production deployment, project root and branch. Reload the page. |
+| Site or settings look old | Open /api/chat and confirm release 7.7.1. Check the Vercel production deployment, project root and branch. Reload the page. |
 | HTTP 401 or 403 before chatting | Check the private workspace key and any deployment access controls. |
 | Provider HTTP 401 or 403 | Verify NVIDIA_API_KEY for NVIDIA-hosted models or GEMINI_API_KEY / GOOGLE_API_KEY for Gemini and your model permissions in the production environment. Redeploy after changing variables. |
 | Provider HTTP 404 or 410 | Check the exact model ID and its availability on the configured endpoint. |
@@ -41,7 +56,7 @@ Use Command in place of Ctrl on macOS where the browser permits it. Browser shor
 ## Retained behavior
 
 - Auto can use a backup after a failed helper or interrupted hidden draft. Visible partial responses stay with the original author. Manual selection keeps the chosen text model. A rejected optional setting or a reasoning budget exhausted before visible output can trigger one same-model retry. Retries consume quota. A refusal stops fallback.
-- Hidden thinking no longer keeps resetting the first visible token deadline. Greetings skip parallel drafts even in Maximum. Error notices stay out of future model prompts. Connection failures are distinguished from input, access and quota errors.
+- Hidden reasoning has a bounded first-response window. Greetings skip parallel drafts even in Maximum. Error notices stay out of future model prompts. Connection failures are distinguished from input, access and quota errors.
 - The updated interface has a responsive composer, paste button, file previews, elapsed time, document actions and a failed-turn retry. Retry uses the current selection. A failed first HTTP request restores the draft if the composer is free. A saved chat may still finish after a network interruption.
 - The first-probe checker handles a stated multiple on the first drop only. More general restrictions require independent reasoning. A local check never establishes overall answer quality.
 

@@ -93,7 +93,7 @@ with sync_playwright() as p:
  assert page.evaluate('checkClipboard()')
  print('PASS clipboard, Word text, image, table, retry and connection test isolation',flush=True)
  page.close()
- for scenario in ['layout','keys','voice','workspace','read','flow','history','tools']:
+ for scenario in ['layout','keys','voice','workspace','read','flow','rescue','history','tools']:
   for w,h in ([(320,568),(390,844),(390,390),(768,1024),(1024,768),(1440,900)] if scenario in ['layout','flow','keys'] else [(390,844)]):
    page=browser.new_page(viewport={'width':w,'height':h},service_workers='block')
    page.on('pageerror',lambda e:errors.append(str(e)))

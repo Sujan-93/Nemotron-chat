@@ -13,7 +13,7 @@ const makeStream=(value,finish_reason='stop')=>(async function*(){
  yield {choices:[{delta:{content:value.slice(0,5)}}]};
  yield {choices:[{delta:{content:value.slice(5)},finish_reason}]};
 })();
-const setup=t=>{
+const setup=(t,{useSDK=false}={})=>{
   const vars={NVIDIA_API_KEY:'mock-n',GEMINI_API_KEY:'mock-g',DATABASE_URL:'postgres://localhost/mock',TAVILY_API_KEY:'mock-t',NEMOTRON_ACCESS_SECRET:'',CLOUDFLARE_ACCOUNT_ID:'mock',CLOUDFLARE_API_TOKEN:'mock'};
   const prev={};for(const k of Object.keys(vars)){prev[k]=process.env[k];process.env[k]=vars[k];}
   const job={calls:[],searches:[],sql:[],draft:lesson,revision:lesson,review:[],fail:new Set(),n:1};
@@ -28,10 +28,10 @@ const setup=t=>{
     if(String(url).includes('cloudflare.com'))return new Response(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'),{headers:{'content-type':'image/png'}});
     return Response.json({results:[]});
   });
-  t.mock.method(OpenAI.Chat.Completions.prototype,'create',async function(params,options){
+  if(!useSDK)t.mock.method(OpenAI.Chat.Completions.prototype,'create',async function(params,options){
     const sys=params.messages[0].content;job.calls.push({params,options,baseURL:this._client.baseURL});
     if(job.fail.has(params.model))throw Object.assign(Error('provider failure'),{status:503});
-    if(params.stream)return job.customStream?job.customStream(params):makeStream(job.draft,job.finish||'stop');
+    if(params.stream)return job.customStream?job.customStream(params,options):makeStream(job.draft,job.finish||'stop');
     if(sys.startsWith('Review the candidate'))return modelResult(job.badReview?'bad JSON':JSON.stringify({issues:job.review.shift()||[]}));
     if(sys.includes('Revise the complete draft'))return modelResult(job.revision);
     if(sys.includes('Correct the specific contract'))return modelResult(job.revision);
@@ -269,7 +269,7 @@ test('short-form JSON still allows explicitly requested web retrieval, with no a
 });
 test('API release identifier does not expose configuration values',async t=>{
  setup(t);const res=await chat.fetch(new Request('https://example.test/api/chat'));
- const json=await res.json();assert.equal(json.release,'7.7');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
+ const json=await res.json();assert.equal(json.release,'7.7.1');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
 });
 test('strict numeric and letter answers are checked even when a model accepts extra prose',async t=>{
  const j=setup(t);
@@ -495,4 +495,187 @@ Use exactly five main headings. Verify the solution. Do not fabricate citations.
  const calls=JSON.stringify(j.calls.map(c=>c.params.messages));
  assert.doesNotMatch(calls,/<academic_evidence>/);
  assert.match(calls,/Derive each result independently/);assert.match(calls,/Do not infer how groups/);
+});
+
+// Exercise the actual routing, deadlines, SDK signal and SSE response without provider accounts.
+const maximal={modelPreference:'ensemble',mode:'reasoning',think:true,web:false};
+const streamed=j=>j.calls.filter(c=>c.params.stream).map(c=>c.params);
+const transportError=()=>Object.assign(Error('connection lost Bearer PRIVATE'),{code:'ECONNRESET'});
+test('Maximum keeps full five-part input but drops optional drafts and high effort on recovery',async t=>{
+ const j=setup(t);j.draft=j.revision=mockRevision;
+ j.customStream=p=>{
+   if(p.model===ULTRA)throw transportError();
+   if(p.reasoning_effort!=='low')throw Error('Request timed out');
+   return makeStream(j.draft);
+ };
+ const r=await j.send(challenge.prompt,maximal);
+ assert.equal(r.model,HYDROGEN);assert.equal(r.problem,undefined);assert.equal(r.text,j.draft);
+ const [first,next]=streamed(j);
+ assert.equal(streamed(j).length,2);assert.ok(first.chat_template_kwargs.enable_thinking);
+ assert.match(first.messages.at(-1).content,/<model_analyses>/);
+ assert.ok(next.messages.at(-1).content.startsWith(challenge.prompt));
+ assert.match(next.messages.at(-1).content,/<task_checks>/);
+ assert.doesNotMatch(next.messages.at(-1).content,/<model_analyses>/);
+ assert.equal(next.max_tokens,8192);
+ assert.ok(!r.events.some(x=>x?.contributors||x?.reviewer===ULTRA));
+ assert.equal(j.calls[0].options.timeout,12000);assert.equal(j.calls[1].options.timeout,12000);
+ assert.equal(j.searches.length,0);
+});
+test('repeated provider failures end in one sanitized error with bounded direct attempts',async t=>{
+ const j=setup(t);const logs=[];
+ t.mock.method(console,'warn',(...a)=>logs.push(a.join(' ')));
+ j.customStream=p=>{if(p.model===ULTRA)throw transportError();throw Error('Request timed out PRIVATE');};
+ const r=await j.send(challenge.prompt,maximal);
+ assert.deepEqual(streamed(j).map(p=>p.model),[ULTRA,HYDROGEN,SUPER,KIMI]);
+ const [,google,superVL,kimi]=streamed(j);
+ assert.equal(google.reasoning_effort,'low');assert.equal(superVL.chat_template_kwargs.enable_thinking,false);assert.equal(kimi.reasoning_effort,'low');
+ assert.equal(r.text,'');assert.equal(r.model,undefined);assert.equal(r.events.filter(e=>e?.error).length,1);
+ assert.match(r.problem,/Connection interrupted for Nemotron Ultra/);
+ assert.match(r.problem,/Request timed out for Gemini 4 Hydrogen, Nemotron Super VL, Kimi K3.1 Pro/);
+ assert.doesNotMatch(JSON.stringify([logs,r.events]),/PRIVATE|Bearer|mock-n|CHALLENGE 1/);
+ assert.equal(logs.filter(l=>l.includes('Model failure:')).length,4);
+ assert.match(logs[1],/"stage":"waiting".*"waitMs":40000/);
+});
+test('partial hidden response with missing terminal event is replaced before publication',async t=>{
+ const j=setup(t);
+ j.customStream=p=>p.model===ULTRA?makeStream('unpublished',null):makeStream('{"answer":7}');
+ const r=await j.send('Solve x + 2 = 9. Return JSON only with key answer.',{modelPreference:'auto'});
+ assert.equal(r.problem,undefined);assert.equal(r.text,'{"answer":7}');assert.equal(r.model,HYDROGEN);
+ assert.equal(r.events.filter(x=>x?.model).length,1);assert.doesNotMatch(JSON.stringify(r.events),/unpublished/);
+});
+test('SDK silently ending on inactivity does not promote an aborted draft to success',async t=>{
+ const j=setup(t);t.mock.timers.enable({apis:['setTimeout','Date']});
+ let expired;
+ j.customStream=(p,o)=>p.model===ULTRA?(async function*(){
+   yield {choices:[{delta:{content:'discard draft'}}]};
+   t.mock.timers.tick(60001);expired=o.signal.aborted;
+ })():makeStream('{"answer":7}');
+ const r=await j.send('Solve x + 2 = 9. Return JSON only with key answer.',{modelPreference:'auto'});
+ assert.equal(expired,true);assert.equal(r.text,'{"answer":7}');
+ assert.equal(r.problem,undefined);assert.equal(r.model,HYDROGEN);assert.equal(streamed(j)[1].reasoning_effort,'low');
+});
+test('active hidden reasoning can finish beyond the first deadline without leaking private tokens',async t=>{
+ const j=setup(t);t.mock.timers.enable({apis:['setTimeout','Date']});
+ let aborted;
+ j.customStream=(p,o)=>(async function*(){
+   t.mock.timers.tick(59000);yield {choices:[{delta:{reasoning_content:'hidden token'}}]};
+   t.mock.timers.tick(5000);aborted=o.signal.aborted;
+   yield* makeStream('Answer ready');
+ })();
+ const r=await j.send('Prove that 4 is even.',{modelPreference:'auto',web:false});
+ assert.equal(aborted,false);assert.equal(streamed(j).length,1);assert.equal(r.model,ULTRA);
+ assert.equal(r.text,'Answer ready');assert.doesNotMatch(JSON.stringify(r.events),/hidden token/);
+});
+test('unending reasoning is capped and empty heartbeat chunks buy no extra time',async t=>{
+ const j=setup(t);t.mock.timers.enable({apis:['setTimeout','Date']});
+ const aborted=[];
+ j.customStream=(p,o)=>{
+   if(p.model!==ULTRA)return makeStream('OK');
+   const hidden=aborted.length===0;
+   return (async function*(){
+     for(let i=1;i<=12;i++){
+       t.mock.timers.tick(10000);
+       if(o.signal.aborted){aborted.push(i*10000);break;}
+       yield {choices:[{delta:hidden?{reasoning:'private'}:{content:' '}}]};
+     }
+   })();
+ };
+ for(let i=0;i<2;i++){
+   const r=await j.send('Prove that 4 is even.',{modelPreference:'auto',web:false});
+   assert.equal(r.model,HYDROGEN);assert.equal(r.text,'OK');
+ }
+ assert.deepEqual(aborted,[90000,60000]);
+});
+test('a locked reasoning timeout can recover once on the same provider with its original context',async t=>{
+ const j=setup(t);let attempts=0;
+ j.customStream=()=>{if(++attempts===1)throw Error('Request timed out');return makeStream('Recovered');};
+ const r=await j.send('Use the previous value.',{modelPreference:HYDROGEN,mode:'reasoning',web:false,
+   messages:[user('Let x be 7.'),user('Use the previous value.')]});
+ assert.equal(r.model,HYDROGEN);assert.equal(r.problem,undefined);assert.equal(r.text,'Recovered');
+ assert.deepEqual(streamed(j).map(p=>p.reasoning_effort),['high','low']);
+ assert.deepEqual(streamed(j)[0].messages.slice(1),streamed(j)[1].messages.slice(1));
+ assert.ok(j.calls.every(c=>c.params.model===HYDROGEN));
+});
+test('a locked model never loops or switches after a second interrupted connection',async t=>{
+ const j=setup(t);j.customStream=()=>{throw transportError();};
+ const r=await j.send('Prove the result.',{modelPreference:ULTRA,mode:'reasoning',web:false});
+ assert.deepEqual(streamed(j).map(p=>p.chat_template_kwargs.enable_thinking),[true,false]);
+ assert.ok(j.calls.every(c=>c.params.model===ULTRA));assert.match(r.problem,/manual model selection/);assert.equal(r.model,undefined);
+});
+test('Instant does not automatically repeat an interrupted manual request or a rejected request',async t=>{
+ const j=setup(t);
+ for(const [mode,status] of [['instant',null],['reasoning',401],['reasoning',429],['reasoning',504]]){
+   j.calls.length=0;
+   j.customStream=()=>{throw Object.assign(transportError(),{status});};
+   const r=await j.send('Prove a rule.',{modelPreference:ULTRA,mode,web:false});
+   assert.equal(j.calls.length,1);assert.match(r.problem,/manual model selection/);
+ }
+});
+test('an Auto recovery never invokes a rejected NVIDIA account to review the Google answer',async t=>{
+ const j=setup(t);
+ j.customStream=p=>{if(p.model!==HYDROGEN)throw Object.assign(Error('Unauthorized'),{status:401});return makeStream('OK');};
+ const r=await j.send('Find a counterexample to the rule.',maximal);
+ assert.equal(r.model,HYDROGEN);
+ const first=j.calls.findIndex(c=>c.params.stream);
+ assert.ok(j.calls.slice(first+1).every(c=>c.params.model===HYDROGEN));
+});
+
+// Run the installed SDK against an ephemeral loopback endpoint, including a real
+// socket close and a stalled SSE body. No production URLs, credentials or data.
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+for(const fault of ['disconnect','silent stream']){
+ test('loopback SDK recovers from '+fault+' without mixing authors',{timeout:7000},async t=>{
+   const j=setup(t,{useSDK:true}),seen=[];
+   const server=createServer(async(req,res)=>{
+     let body='';for await(const b of req)body+=b;
+     const p=JSON.parse(body);seen.push(p);
+     if(!p.stream){
+       res.writeHead(200,{'Content-Type':'application/json'});
+       res.end(JSON.stringify(modelResult('{"issues":[]}')));return;
+     }
+     if(p.model===ULTRA&&fault==='disconnect'){req.socket.destroy();return;}
+     res.writeHead(200,{'Content-Type':'text/event-stream'});
+     if(p.model===ULTRA){
+       res.write('data: '+JSON.stringify({choices:[{delta:{content:'Unfinished draft'}}]})+'\n\n');return;
+     }
+     const data=JSON.stringify({choices:[{delta:{content:'{"answer":7}'},finish_reason:'stop'}]});
+     res.end('data: '+data+'\n\ndata: [DONE]\n\n');
+   });
+   server.listen(0,'127.0.0.1');await once(server,'listening');
+   t.after(()=>{server.closeAllConnections();server.close();});
+   const local='http://127.0.0.1:'+server.address().port+'/v1/chat/completions';
+   const fetchWithTimeout=OpenAI.prototype.fetchWithTimeout;
+   t.mock.method(OpenAI.prototype,'fetchWithTimeout',function(url,init,timeout,ctrl){
+     return fetchWithTimeout.call(this,local,{...init,agent:undefined},timeout,ctrl);
+   });
+   const realTimer=globalThis.setTimeout;
+   t.mock.method(globalThis,'setTimeout',(fn,ms,...rest)=>realTimer(fn,ms===60000?400:ms,...rest));
+   const r=await j.send('Solve x + 2 = 9. Return JSON only with key answer.',{modelPreference:'auto',web:false});
+   assert.deepEqual(seen.filter(x=>x.stream).map(x=>x.model),[ULTRA,HYDROGEN]);
+   assert.equal(seen[1].reasoning_effort,'low');
+   assert.equal(r.problem,undefined);assert.equal(r.model,HYDROGEN);assert.equal(r.text,'{"answer":7}');
+   assert.doesNotMatch(JSON.stringify(r.events),/Unfinished draft/);
+ });
+}
+
+test('a final stop does not wait for HTTP close or a trailing heartbeat',async t=>{
+ const j=setup(t);let waited=false;
+ j.customStream=()=>(async function*(){
+   yield* makeStream('Ready');
+   waited=true;throw transportError();
+ })();
+ const r=await j.send('Hi',{modelPreference:'auto'});
+ assert.equal(waited,false);assert.equal(r.problem,undefined);assert.equal(r.text,'Ready');assert.equal(streamed(j).length,1);
+});
+test('a direct backup with only hidden text advances to the next candidate without a redundant call',async t=>{
+ const j=setup(t);
+ j.customStream=p=>{
+   if(p.model===ULTRA)throw transportError();
+   if(p.model===HYDROGEN)return makeStream('','length');
+   return makeStream('Solved');
+ };
+ const r=await j.send('Prove that 4 is even.',{modelPreference:'auto',web:false});
+ assert.deepEqual(streamed(j).map(p=>p.model),[ULTRA,HYDROGEN,SUPER]);
+ assert.equal(r.problem,undefined);assert.equal(r.model,SUPER);assert.equal(r.text,'Solved');
 });

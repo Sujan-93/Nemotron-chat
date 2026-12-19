@@ -388,10 +388,19 @@ function requestPolicy(ask, mode, think, hasImages=false, web=true, studyPlan=nu
 function routineRequest(ask,mode,think,hasImages){return requestPolicy(ask,mode,think,hasImages).fast;}
 function firstResponseBudget(model,manual,fast){return manual?(model===HYDROGEN?120000:90000):fast?35000:model===KIMI?45000:model===MODEL?60000:45000;}
 
+function generationTokens({model,policy,studyPlan,academic,grounding,ask,route,direct,retry,recovering}){
+  if(retry==='direct'&&!recovering)return 16384; // restore output room after a reasoning-only completion
+  if(policy.fast)return 4096;
+  if(direct&&!studyPlan&&!policy.artifact&&!academic&&ask.length<12000)return 8192;
+  if(model===KIMI)return 16384;
+  if(studyPlan&&studyPlan.depth!=='brief')return model===HYDROGEN?16384:12000;
+  return route.think||academic&&grounding?.topics.length>4?12000:8192;
+}
+
 const handler = async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
   if (request.method === 'GET' && new URL(request.url).searchParams.has('image')) return readChatImage(request,new URL(request.url).searchParams.get('image'));
-  if (request.method === 'GET') return jsonResponse({ release:'7.7', nvidia:Boolean(process.env.NVIDIA_API_KEY?.trim()), databaseConfigured:Boolean(process.env.DATABASE_URL||process.env.POSTGRES_URL), images: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN), ready: Boolean(process.env.NVIDIA_API_KEY?.trim()||googleKey()), gemini: Boolean(googleKey()), search: Boolean(process.env.TAVILY_API_KEY) });
+  if (request.method === 'GET') return jsonResponse({ release:'7.7.1', nvidia:Boolean(process.env.NVIDIA_API_KEY?.trim()), databaseConfigured:Boolean(process.env.DATABASE_URL||process.env.POSTGRES_URL), images: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN), ready: Boolean(process.env.NVIDIA_API_KEY?.trim()||googleKey()), gemini: Boolean(googleKey()), search: Boolean(process.env.TAVILY_API_KEY) });
   if (request.method !== 'POST') return jsonResponse({ error: 'Method Not Allowed' }, 405);
 
   let body, owner;
@@ -554,7 +563,9 @@ const handler = async (request) => {
         const fullReview=generalQuality&&!hasImages&&(!academic||!grounding?.sources.length||studyPlan||policy.artifact);
         // In Maximum, reserve one contributor for critique rather than another initial draft.
         const heldOut=fullReview&&team.length>1&&mode==='collaborate'?team.shift():null;
-        const draftBudget=Math.min(35000,125000-(Date.now()-startedAt));
+        // Don't spend the first half minute of a multipart request waiting for optional notes.
+        const batch=policy.grouped&&policy.parts.length>=3;
+        const draftBudget=Math.min(batch?12000:35000,125000-(Date.now()-startedAt));
         let contributions=[];
         if(team.length&&draftBudget>=5000&&!limit.aborted&&JSON.stringify(prepared).length<=90000){
           send(JSON.stringify({status:`Collaborating with ${team.map(label).join(', ')}…`}));
@@ -571,7 +582,11 @@ const handler = async (request) => {
           prepared[last].content+=localChecks;
           reviewContext[last].content+=localChecks;
         }
-        if(['research','agent'].includes(mode)&&!canSearch)prepared[last].content+='\nLive search is unavailable or disabled. Explicitly disclose that limitation.';
+        if(['research','agent'].includes(mode)&&!canSearch){
+          const notice='\nLive search is unavailable or disabled. Explicitly disclose that limitation.';
+          prepared[last].content+=notice;
+          reviewContext[last].content+=notice;
+        }
         send(JSON.stringify({ status: 'Thinking…' }));
         const generationStarted=Date.now();
         phase="generation";
@@ -582,7 +597,7 @@ const handler = async (request) => {
         if(!candidates.length)throw Error('No supported answering model is configured');
         let described = false;
         const failures=[];
-        let buffered=null,authorSent=false;
+        let buffered=null,authorSent=false,recovering=false;
         const publishAuthor=()=>{
           if(!selectedModel||authorSent)return;
           authorSent=true;
@@ -595,9 +610,22 @@ const handler = async (request) => {
           let retry=null;
           for(;;){
             const silent = new AbortController();
-            let timer, reasoning=false;
+            let timer, reasoning=false, lastProgress=0, wait=0, started=Date.now();
             finishReason=null; usage=null; truncated=false;
-            const armTimeout=ms=>{clearTimeout(timer);timer=setTimeout(()=>silent.abort(),ms);};
+            const direct=recovering||retry==='direct';
+            const deep=!retry&&!direct&&route.think;
+            // A reasoning stream that is still producing tokens gets a bounded grace period.
+            // A ping, a role event or an empty chunk never extends the first-token deadline.
+            const onSilence=()=>{
+              const now=Date.now();
+              if(!answer&&deep&&reasoning){
+                const extra=Math.min(lastProgress+15000-now,started+wait+30000-now,
+                  startedAt+270000-now-2500-20000*(candidates.length-index-1));
+                if(extra>0){timer=setTimeout(onSilence,extra);return;}
+              }
+              silent.abort();
+            };
+            const armTimeout=ms=>{clearTimeout(timer);timer=setTimeout(onSilence,ms);};
             try {
               if (hasImages && !supportsImages(model) && !described) {
                 send(JSON.stringify({ status: 'Vision fallback: reading photos…' }));
@@ -609,18 +637,24 @@ const handler = async (request) => {
                 }
                 described = true;
               }
-              send(JSON.stringify({ status: `Using ${label(model)}…` }));
-              const wait=startBudget(firstResponseBudget(model,manual,policy.fast),270000-(Date.now()-startedAt),candidates.length-index);
+              send(JSON.stringify({ status: direct?`Trying a direct answer with ${label(model)}…`:`Using ${label(model)}…` }));
+              started=Date.now();
+              const normal=firstResponseBudget(model,manual,policy.fast);
+              wait=startBudget(direct?Math.min(normal,40000):normal,270000-(started-startedAt),candidates.length-index);
               if(limit.aborted||wait<500)throw Error('Request timed out');
               armTimeout(wait);
               const options=retry==='minimal'?{ndMinimal:true}:modelOptions(model,{
-                think:!retry&&route.think,temperature:academic||policy.type?0.2:(route.think||hasImages?0.6:0.3)
+                think:deep,temperature:academic||policy.type?0.2:(deep||hasImages?0.6:0.3)
               });
+              // Keep every user turn, file, local check and source. Drop only optional
+              // peer notes when recovering a text request that stalled upstream.
+              const context=direct&&!hasImages?reviewContext:supportsImages(model)?nativeMessages():prepared;
+              const instruction=direct?'\nAnswer directly. Cover every requested part in order and follow the original output constraints.':'';
               const stream = await client.chat.completions.create({
                 model,
-                messages: [{ role: 'system', content: system(model,searched) }, ...(supportsImages(model) ? nativeMessages() : prepared)],
+                messages: [{ role: 'system', content: system(model,searched)+instruction }, ...context],
                 ...options,
-                max_tokens: retry==='direct'?16384:policy.fast?4096:model===KIMI?16384:studyPlan&&studyPlan.depth!=='brief'?(model===HYDROGEN?16384:12000):route.think?12000:academic&&grounding?.topics.length>4?12000:8192,
+                max_tokens: generationTokens({model,policy,studyPlan,academic,grounding,ask,route,direct,retry,recovering}),
                 stream: true,
               }, { signal: AbortSignal.any([silent.signal, limit]), maxRetries: 0 });
               finishReason=null;
@@ -630,7 +664,9 @@ const handler = async (request) => {
                 if(choice?.finish_reason)finishReason=choice.finish_reason;
                 const delta=choice?.delta;
                 // Hidden reasoning and keepalives are not a visible response.
-                if(delta?.reasoning_content||delta?.reasoning)reasoning=true;
+                if(String(delta?.reasoning_content||delta?.reasoning||'').trim()){
+                  reasoning=true;lastProgress=Date.now();
+                }
                 if(finishReason==='content_filter')throw Error('Filtered');
                 if(typeof delta?.content==='string'&&delta.content.trim())armTimeout(manual?90000:60000);
                 if(typeof delta?.content==='string'&&(answer||delta.content.trim())){
@@ -642,26 +678,48 @@ const handler = async (request) => {
                   answer+=delta.content;
                   if(!qualityMode)send(JSON.stringify(delta.content));
                 }
+                // A final choice is authoritative even if the transport stays open.
+                if(finishReason)break;
               }
+              // The SDK can end the iterator normally when an AbortSignal fires.
+              if(silent.signal.aborted||limit.aborted)throw Error('Request timed out');
+              if(!finishReason&&answer&&qualityMode&&!manual&&index+1<candidates.length)throw Error('Interrupted stream');
               truncated=finishReason!=='stop';
               if (!answer.trim()){
                 answer='';firstToken=null;selectedModel=undefined;
                 throw Object.assign(Error('No visible answer'),{empty:true});
               }
               modelHealth(client).delete(model);
+              if(direct&&!hasImages)contributions=[];
+              stages.directRecovery=direct;
               publishAuthor();
               break generation;
             } catch (err) {
-              const issue=diagnose(err,{timedOut:silent.signal.aborted,finish:finishReason,reasoning});
-              console.warn('Model failure:',JSON.stringify({model,status:issue.status,kind:issue.kind,retry}));
-              if(!answer&&!retry&&issue.retry&&!limit.aborted&&Date.now()-startedAt<240000){
-                retry=issue.retry;
+              const issue=diagnose(err,{timedOut:silent.signal.aborted||limit.aborted,finish:finishReason,reasoning});
+              const elapsedMs=Date.now()-started;
+              const stage=answer?(authorSent?'streaming':'buffered'):reasoning?'reasoning':'waiting';
+              console.warn('Model failure:',JSON.stringify({model,status:issue.status,kind:issue.kind,retry,stage,elapsedMs,waitMs:wait,direct,transport:issue.transport}));
+              const interrupted=['request timed out','connection interrupted'].includes(issue.kind);
+              // When there is no other author, a failed deep attempt can recover once
+              // on the very same model. Avoid retries on an HTTP rejection or quota error.
+              const sameModel=deep&&interrupted&&!issue.status&&wait&&candidates.length===1;
+              const remedy=direct&&issue.retry==='direct'?null:issue.retry||(sameModel?'direct':null);
+              if(!answer&&!retry&&remedy&&!limit.aborted&&Date.now()-startedAt<240000){
+                retry=remedy;
                 send(JSON.stringify({status:retry==='minimal'?'Retrying with standard options…':'Retrying for a direct answer…'}));
                 continue;
               }
               failures.push({name:label(model),...issue});
               rememberModelFailure(client,model,err,limit);
-              if(issue.status===401)denied.add(model===HYDROGEN?'google':'nvidia');
+              if(interrupted||['empty reply','no visible tokens','service unavailable'].includes(issue.kind)){
+                recovering=true;
+                if(!modelHealth(client).has(model))modelHealth(client).set(model,{hard:false,reason:issue.kind});
+              }
+              if(issue.status===401){
+                denied.add(model===HYDROGEN?'google':'nvidia');
+                for(const other of candidates)if((other===HYDROGEN)===(model===HYDROGEN))
+                  modelHealth(client).set(other,{hard:true,reason:'access'});
+              }
               // Only a hidden draft can be replaced. Once a token reaches the UI
               // an interrupted response must remain attributed to its real author.
               const blocked=issue.kind==='filtered';
@@ -698,7 +756,7 @@ const handler = async (request) => {
             const checked = hasImages ? {answer,issues:[],reviewed:false} : await reviewAnswer({
               client,model:selectedModel,prepared:reviewContext,answer,signal:limit,startedAt,send,truncated,systemPrompt:system(selectedModel,searched),
               plan:policy.plan,type:policy.type,reviewers,label,validateFormat:contract?text=>contractIssues(text,contract):null,allowTableFix:!academic&&!policy.transformation,
-              studyPlan,educational:policy.educational,originalAsk:task,deadlineMs:academic?180000:225000
+              studyPlan,educational:policy.educational,originalAsk:task,deadlineMs:Math.min(academic?180000:225000,stages.directRecovery?reviewStart-startedAt+25000:Infinity)
             }).catch(()=>({answer,issues:[],reviewed:false}));
             stages.reviewMs=Date.now()-reviewStart;
             if(checked.repaired)truncated=false;

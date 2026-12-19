@@ -131,6 +131,7 @@ td,th{border-bottom:1px solid var(--line);text-align:left;padding:9px 11px}
 #column>.bot.thinking::before{content:'';flex:none;width:13px;height:13px;border-radius:50%;border:2px solid #36504b;border-top-color:var(--accent);animation:spin .85s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #column>.bot.thinking[data-elapsed]::after{content:attr(data-elapsed);font-size:12px;color:var(--nd-muted)}
+#column>.bot .nd-action.retry-instant{margin-inline-start:6px}
 #column>.bot .nd-action.retry-turn{display:inline-flex;gap:5px;width:auto;align-items:center;padding:5px 12px!important;color:var(--accent);font-size:13px;margin-top:7px;border:1px solid #345049!important}
 .note{font-size:13px;line-height:1.55;color:var(--nd-muted)}
 #column>.bot .nd-image-card,#column>.bot .docCard{background:var(--soft);border-color:var(--line);border-radius:17px;margin-top:0}

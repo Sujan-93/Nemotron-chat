@@ -43,6 +43,42 @@ async function interactionChecks(scenario){
    $('temp-toggle').click();ok(!$('memory-on').disabled,'memory stays disabled');
    $('menu').click();await wait(()=>$('side').getBoundingClientRect().left>=-0.5);bounds($('side'));bounds($('chat-filter'));
    $('close-side').click();await next(245);ok(!$('stage').inert,'sidebar leaves inert stage');
+ }else if(scenario==='rescue'){
+   $('temp-toggle').click();select('ai-mode','reasoning');
+   $('think').setAttribute('aria-pressed','true');
+   $('web').setAttribute('aria-pressed','false');
+   const original=window.fetch;
+   let fail='';
+   window.fetch=async(url,opts)=>{
+     if(url!=='/api/chat'||!fail)return original(url,opts);
+     ndRequests.push(JSON.parse(opts.body));
+     const error=fail;fail='';
+     return new Response('data: '+JSON.stringify({error})+'\n\ndata: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}});
+   };
+   for(const model of ['ensemble','gemini-4-hydrogen']){
+     select('ai-model',model);
+     fail='Connection interrupted for Nemotron Ultra. Request timed out for Gemini 4 Hydrogen.';
+     const n=ndRequests.length;
+     const photo=new File([Uint8Array.from(atob(ndPng),c=>c.charCodeAt(0))],'pond.png',{type:'image/png'});
+     await Attach.add([photo,new File(['int x = 1;'],'lab.c',{type:'text/plain'})]);
+     await send('Explain the attachment '+model);
+     const retry=document.querySelector('.retry-instant');
+     ok(retry,'Instant retry missing');bounds(retry);
+     type('Unsent words');retry.click();await next();
+     ok($('input').value==='Unsent words'&&ndRequests.length===n+1,'draft overwritten');
+     type('');retry.click();retry.click();
+     await wait(()=>ndRequests.length===n+2&&$('send').getAttribute('aria-label')==='Send');
+     const [before,after]=ndRequests.slice(n);
+     ok(before.think&&before.mode==='reasoning'&&before.modelPreference===model,'wrong original settings');
+     ok(after.mode==='instant'&&!after.think&&after.modelPreference===(model==='ensemble'?'auto':model),'retry routing');
+     ok(!after.web&&after.temporary&&!after.memory&&!after.save,'retry privacy');
+     ok(JSON.stringify(before.messages)===JSON.stringify(after.messages)&&after.messages.at(-1).images.length===1&&after.messages.at(-1).content.includes('int x = 1;'),'lost upload or history');
+     ok($('ai-model').value===model&&$('ai-mode').value==='reasoning'&&$('think').getAttribute('aria-pressed')==='true','changed preferences');
+     ok(document.querySelectorAll('.bot').length===n/2+1&&!document.querySelector('.retry-instant'),'duplicate turn');
+   }
+   fail='The provider declined this request.';await send('Policy fixture');
+   ok(!document.querySelector('.retry-instant'),'offered instant mode after a refusal');
+   window.fetch=original;
  }else if(scenario==='flow'){
    $('temp-toggle').click();select('ai-model','gemini-4-hydrogen');
    await send('Fragmented fixture');

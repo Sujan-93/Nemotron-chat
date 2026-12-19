@@ -474,22 +474,37 @@ function offerRetry(bot,chat,question,failure,attachments){
   }
   const retry=actionButton('retry','Retry with current model');
   retry.classList.add('retry-turn');retry.append('Retry');
-  retry.onclick=()=>{
+  const resend=instant=>{
     if(controller||current!==chat||Attach.busy||chat.messages.at(-1)!==failure||chat.messages.at(-2)!==question)return;
     if(input.value||Attach.items.length){announce('Send or clear your current draft before retrying.');return;}
     // Replace only this failed turn. Keep the question at the same database position.
     chat.messages.splice(-2);bot.previousElementSibling?.remove();bot.remove();
     clearInterval(chat.timer);
-    ask(question.content,items);
+    ask(question.content,items,{instant});
   };
+  retry.onclick=()=>resend(false);
   bot.append(retry);
+  const transient=/connection interrupted|request timed out|no visible tokens|server time limit|connection ended|service unavailable/i;
+  if(transient.test(failure.content)&&!window.NemotronIsImagePrompt?.(question.content,items.some(i=>i.image))){
+    const instant=actionButton('retry','Retry in Instant mode for this message. Maximum uses Auto. Named models stay selected.');
+    instant.classList.add('retry-turn','retry-instant');
+    instant.append('Retry in Instant');
+    instant.onclick=()=>resend(true);
+    bot.append(instant);
+  }
 }
-async function ask(text, items = []) {
+async function ask(text, items = [], {instant=false} = {}) {
   if (controller) return;
   const chat = current || { id: Date.now(), title: (text || items[0].name).slice(0, 48), messages: [],temporary:$('private-chat').checked };
   const assignment=!current&&!chat.temporary?Workspace.assign(chat.id).catch(e=>console.warn(e.message)):Promise.resolve();
   if (!current) { drafts.delete(homeDraft);column.replaceChildren(); chats.unshift(chat); current = chat; body.classList.remove('home'); }
   const settings={...Workspace.options(chat),imageQuality:['fast','studio'].includes($('image-quality')?.value)?$('image-quality').value:'high',think:$('think').getAttribute('aria-pressed')==='true',web:$('web').getAttribute('aria-pressed')==='true'};
+  if(instant){
+    // One send only. On the server the ensemble selector forces collaboration.
+    if(settings.modelPreference==='ensemble')settings.modelPreference='auto';
+    settings.mode='instant';
+    settings.think=false;
+  }
   const imageOnly=typeof window.NemotronIsImagePrompt==='function'&&window.NemotronIsImagePrompt(text,items.some(i=>i.image));
   const question = { role: 'user', content: text,
     names: items.map(i => i.name),

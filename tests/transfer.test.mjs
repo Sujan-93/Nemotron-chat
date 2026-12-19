@@ -69,3 +69,10 @@ test('error classification separates elapsed deadlines and refusals without refl
  assert.equal(diagnose(e,{finish:'content_filter'}).kind,'filtered');
  assert.doesNotMatch(JSON.stringify(diagnose(e)),/SECRET/);
 });
+
+test('only recognized transport codes can leave the provider boundary',()=>{
+ const issue=diagnose(Object.assign(Error('network failure SECRET'),{cause:{code:'ECONNRESET'}}));
+ assert.equal(issue.transport,'ECONNRESET');assert.doesNotMatch(JSON.stringify(issue),/SECRET/);
+ assert.equal(diagnose({cause:{code:'ETIMEDOUT'}}).kind,'request timed out');
+ assert.equal(diagnose({cause:{code:'KEY_SECRET'}}).transport,undefined);
+});

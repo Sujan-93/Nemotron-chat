@@ -1,4 +1,4 @@
-# Background work in V7.7
+# Background work in V7.7.1
 
 Use UPGRADE.md for installation. The lockfile is included.
 

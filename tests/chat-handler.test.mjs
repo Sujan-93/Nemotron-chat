@@ -269,7 +269,7 @@ test('short-form JSON still allows explicitly requested web retrieval, with no a
 });
 test('API release identifier does not expose configuration values',async t=>{
  setup(t);const res=await chat.fetch(new Request('https://example.test/api/chat'));
- const json=await res.json();assert.equal(json.release,'7.7.2');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
+ const json=await res.json();assert.equal(json.release,'7.7.3');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
 });
 test('strict numeric and letter answers are checked even when a model accepts extra prose',async t=>{
  const j=setup(t);
@@ -322,9 +322,12 @@ for(const web of [false,true])test('five challenges get scoped checks, no academ
  const request=author.messages.at(-1).content;
  assert.match(request,/<task_checks>/);assert.doesNotMatch(request,/<academic_evidence>|<web_results>|20 points/);
  const audits=j.calls.filter(c=>c.params.messages[0].content.startsWith('Review the candidate'));
- assert.equal(audits.length,2);assert.equal(audits[0].params.model,audits[1].params.model);
- assert.notEqual(audits[0].params.model,author.model);
- const [before,after]=audits.map(c=>JSON.parse(c.params.messages[1].content));
+ assert.equal(audits.length,4);
+ assert.equal(new Set(audits.slice(0,2).map(c=>c.params.model)).size,2);
+ assert.deepEqual(audits.slice(2).map(c=>c.params.model),audits.slice(0,2).map(c=>c.params.model));
+ assert.ok(audits.every(c=>c.params.model!==author.model));
+ const before=JSON.parse(audits[0].params.messages[1].content);
+ const after=JSON.parse(audits[2].params.messages[1].content);
  assert.equal(before.knownIssues.length,5);assert.equal(after.knownIssues.length,0);
  for(const term of ['offset','[84,85]','main','2^32','baseline'])assert.ok(before.knownIssues.join().includes(term),term);
  assert.doesNotMatch(JSON.stringify(before),/model_analyses/);
@@ -521,7 +524,7 @@ test('Maximum keeps full five-part input but drops optional drafts and high effo
  assert.doesNotMatch(next.messages.at(-1).content,/<model_analyses>/);
  assert.equal(next.max_tokens,8192);
  assert.ok(!r.events.some(x=>x?.contributors||x?.reviewer===ULTRA));
- assert.equal(j.calls[0].options.timeout,12000);assert.equal(j.calls[1].options.timeout,12000);
+ assert.equal(j.calls[0].options.timeout,25000);assert.equal(j.calls[1].options.timeout,25000);
  assert.equal(j.searches.length,0);
 });
 test('repeated provider failures end in one sanitized error with bounded direct attempts',async t=>{

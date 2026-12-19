@@ -1,6 +1,6 @@
-# Install Nemotron Desk V7.7.2 on Windows
+# Install Nemotron Desk V7.7.3 on Windows
 
-V7.7.2 changes only the chatbot (see CHANGES-V7.7.2.md). Sync behaviour is
+V7.7.3 changes only the chatbot (see CHANGES-V7.7.3.md). Sync behaviour is
 unchanged. No database migration, new provider key, new environment variable
 or new service is required for an existing configured deployment.
 
@@ -29,11 +29,11 @@ no secrets, dependencies or Git history. If the file is in Downloads, extract
 it directly into your chosen project root.
 
 ~~~powershell
-Expand-Archive -LiteralPath "$HOME\Downloads\Nemotron-V7.7.2-Release.zip" -DestinationPath . -Force
+Expand-Archive -LiteralPath "$HOME\Downloads\Nemotron-V7.7.3-Release.zip" -DestinationPath . -Force
 ~~~
 
 Use Node 20 or newer (Node 24 was used for validation). Dependencies are
-unchanged from V7.7.1. On a fresh clone, or if a package is missing, reinstall
+unchanged from V7.7.2. On a fresh clone, or if a package is missing, reinstall
 from the lockfile (requires registry access):
 
 ~~~powershell
@@ -47,7 +47,7 @@ npm run verify
 $LASTEXITCODE
 ~~~
 
-Expect **202 passing Node tests, 82 regression checks and exit code 0**.
+Expect **206 passing Node tests, 82 regression checks and exit code 0**.
 Simulated provider failures in the test output are intentional. These checks
 use mocked providers; they do not test live keys, the database or deployment.
 
@@ -69,7 +69,7 @@ Review the staged list before committing. Nothing secret (`.env*`, key files)
 and no `node_modules` should be staged. Then commit and push:
 
 ~~~powershell
-git commit -m "Improve chatbot routing and safety in Nemotron Desk V7.7.2"
+git commit -m "Add deterministic quality gates in Nemotron Desk V7.7.3"
 git push origin main
 ~~~
 
@@ -80,7 +80,7 @@ branch for pushes to trigger a deployment.
 ## 4. Confirm the deployment
 
 Open `/api/chat` on the deployed site and confirm it reports **release
-7.7.2**, with the expected database and provider configuration flags true. A
+7.7.3**, with the expected database and provider configuration flags true. A
 configured flag means a setting is present; it does not validate access,
 provider availability or billing.
 
@@ -105,6 +105,11 @@ Use a fresh temporary chat. Keep Web off unless a step says otherwise.
    other cell should run as a formula.
 7. **Remote image:** ask for a Markdown image link to an external site. It
    should not auto-load in the answer.
+8. **Multipart quality:** in a fresh temporary chat with Auto and Web off,
+   run the five-challenge evaluation. It should use the multipart quality
+   pipeline and return exactly five main headings without visible recounting
+   or self-correction. For a Sonnet comparison, use the blind harness in
+   `tests/compare.mjs` rather than judging one unblinded run.
 
 If a short test repeatedly fails, check provider status and the Model failure
 entry in the Vercel logs. Share only the status, model, stage, elapsedMs and
@@ -113,5 +118,5 @@ any transport code when requesting help. Keep credentials private.
 ## 6. Rollback
 
 No schema or environment changes were made, so rolling back is just
-redeploying the previous commit in Vercel, or reverting the V7.7.2 commit and
+redeploying the previous commit in Vercel, or reverting the V7.7.3 commit and
 pushing again.

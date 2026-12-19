@@ -1,21 +1,20 @@
-Nemotron Desk V7.7.2
+Nemotron Desk V7.7.3
 19 December 2026
 Offline validation on Linux using Node 24.22.1 and npm 10.9.4
 
 Package checks
 PASS dependencies installed from the lockfile (94 packages, install scripts disabled)
-PASS npm run verify: 55 JavaScript files, 3 inline scripts, 4 JSON files,
-     94 installed package versions compared with the lockfile
-PASS 202 Node tests and 82 additional regression checks, no failures
-PASS new fallback-matrix tests (tests/recovery.test.mjs): deterministic
-     rejections never replay; 401/403/429 cross provider only; transient
-     failures still recover
-PASS model roster tests: legacy Super and Nano vision helper removed;
-     candidates contain only Super VL, Ultra and Kimi on the NVIDIA side
+PASS npm run verify: source, inline-script, JSON and lockfile checks
+PASS 206 Node tests and 82 additional regression checks, no failures
+PASS deterministic quality-gate tests: false fraction reduction, rounded
+     percentages, draft leakage, conflicting tight bounds, C portability,
+     threshold worst-case/trace and multipart format failures
+PASS multipart review tests: two independent reviewers, clean recheck and
+     repair acceptance only with zero local issues
 
 Limits
 Providers, database, search and image generation were mocked/simulated.
 No live provider keys, production deployment, physical device or Safari
-session was tested. These checks do not measure live model quality,
-provider availability or latency. Use the deployment smoke test in
-UPGRADE.md after deploying.
+session was tested. These checks do not establish a live 100/100 score or
+general parity with Claude Sonnet 5.5. Use repeated blind comparison runs
+after deployment.

@@ -43,7 +43,7 @@ async function checkProvider(modelPreference,headers,fetcher=fetch){
   const request={messages:[{role:'user',content:'Hi'}],temporary:true,web:false,memory:false,think:false,mode:'instant',
     modelPreference:modelPreference==='ensemble'?'auto':modelPreference};
   const started=Date.now(),controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),150000);
+  const timer=setTimeout(()=>controller.abort(),60000);
   try{
     const response=await fetcher('/api/chat',{method:'POST',headers,body:JSON.stringify(request),signal:controller.signal});
     if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||httpStatus(response.status));
@@ -225,7 +225,9 @@ function render(el, md, done) {
   if(!/[<>*_\x60~#|\[\\\n&:@]/.test(shown)&&!/(?:^ {4}|^\s*(?:\d+[.)]|[+-])\s|^-{3,}$|\bwww\.)/i.test(shown)){
     el.replaceChildren(make('p','plain',shown));
   }else if(globalThis.marked&&globalThis.DOMPurify){
-    try{el.innerHTML=DOMPurify.sanitize(marked.parse(shown,{breaks:true,gfm:true}));}
+    try{el.innerHTML=DOMPurify.sanitize(marked.parse(shown,{breaks:true,gfm:true}));
+      el.querySelectorAll('img').forEach(img=>{const src=img.getAttribute('src')||'';if(!/^(?:data:image\/|blob:)/i.test(src))img.replaceWith(document.createTextNode(img.alt?`[Image: ${img.alt}]`:'[Remote image not loaded]'));});
+      el.querySelectorAll('a[href]').forEach(a=>{a.rel='noopener noreferrer';});}
     catch{el.replaceChildren(make('p','plain',shown));}
   }else el.replaceChildren(...simpleBlocks(shown));
   el.querySelectorAll('pre').forEach(pre => {

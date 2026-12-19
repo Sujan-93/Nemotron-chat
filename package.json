@@ -1,6 +1,6 @@
 {
   "name": "nemotron-desk",
-  "version": "1.0.0",
+  "version": "7.7.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -17,5 +17,8 @@
     "openai": "^4.56.0",
     "pg": "^8.23.0",
     "pptxgenjs": "4.0.1"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

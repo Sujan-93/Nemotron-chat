@@ -1,103 +1,117 @@
-# Install Nemotron Desk V7.7.1 on Windows
+# Install Nemotron Desk V7.7.2 on Windows
+
+V7.7.2 changes only the chatbot (see CHANGES-V7.7.2.md). Sync behaviour is
+unchanged. No database migration, new provider key, new environment variable
+or new service is required for an existing configured deployment.
 
 ## 1. Choose the project folder
 
-Open PowerShell inside a working Git clone. Press Q to exit a scrolling Git report. Run each command as one line.
+Open PowerShell inside a working Git clone of the deployment repository.
+Press Q to exit a scrolling Git report. Run each command as one line.
 
 ~~~powershell
 git rev-parse --show-toplevel
 git status
 git remote -v
-~~~
-
-Confirm the folder is the top level of the intended repository. Save local edits before replacing files, including any still staged. Finish any active merge or rebase first. Keep .git and your environment files.
-
-If Git says the folder is not a repository, preserve that folder. You can make a separate fresh clone with these commands if the repository below is still your deployment source.
-
-~~~powershell
-Set-Location ([Environment]::GetFolderPath("Desktop"))
-git clone --branch main https://github.com/Sujan-93/nemotron-chat.git nemotron-v771
-Set-Location .\nemotron-v771
-git status
-~~~
-
-If you already use a clone, check that you are on main and have saved any edits. Run this before extraction to catch incoming changes.
-
-~~~powershell
 git pull --ff-only origin main
 ~~~
 
-If this fails, check the branch history before replacing any files.
+Confirm the folder is the top level of the intended repository and you are on
+`main`. Save local edits before replacing files, including any still staged,
+and finish any active merge or rebase first. Keep your `.git` folder and
+environment files. If `git pull` fails, check the branch history before
+replacing any files.
 
 ## 2. Extract and verify
 
-The ZIP has package.json, api, lib and public at its root. It contains no secrets, dependencies or Git history. If the file is in Downloads, extract it directly into your chosen project root.
+The ZIP has `package.json`, `api`, `lib` and `public` at its root. It contains
+no secrets, dependencies or Git history. If the file is in Downloads, extract
+it directly into your chosen project root.
 
 ~~~powershell
-Expand-Archive -LiteralPath "$HOME\Downloads\Nemotron-V7.7.1-Release.zip" -DestinationPath . -Force
+Expand-Archive -LiteralPath "$HOME\Downloads\Nemotron-V7.7.2-Release.zip" -DestinationPath . -Force
 ~~~
 
-Use Node 24. V7.7 dependencies are unchanged. On a fresh clone or if a package such as @types/node is missing, run the following. It reinstalls node_modules from the lockfile and requires registry access.
+Use Node 20 or newer (Node 24 was used for validation). Dependencies are
+unchanged from V7.7.1. On a fresh clone, or if a package is missing, reinstall
+from the lockfile (requires registry access):
 
 ~~~powershell
 npm ci --include=optional
 ~~~
 
-Run the offline checks.
+Run the offline checks:
 
 ~~~powershell
 npm run verify
 $LASTEXITCODE
-npm run compare -- --challenge
 ~~~
 
-Expect 199 passing Node tests, 82 regression checks and exit code 0. Simulated provider failures are intentional. The last command prints the test prompt followed by its rubric. It uses no quota. Only send the prompt when testing a model. See RELEASE.md for the live option.
+Expect **202 passing Node tests, 82 regression checks and exit code 0**.
+Simulated provider failures in the test output are intentional. These checks
+use mocked providers; they do not test live keys, the database or deployment.
 
-## 3. Stage and check
+## 3. Stage the whole release and check
 
-These paths cover the changes from V7.3 through V7.7. Review local changes and stage only the release files you intend to deploy.
+Stage the whole extracted release rather than a subset of paths — staging a
+subset is how a hybrid of new and old files gets deployed. Exclude secrets
+and unrelated local files.
 
 ~~~powershell
 git status --short
-git add -- .gitignore package.json RELEASE.md UPGRADE.md BACKGROUND-UPGRADE.md VALIDATION.log
-git add -- api/chat.js api/quality.mjs lib/providers.mjs lib/recovery.mjs lib/verification.mjs lib/tasks.mjs lib/threshold.mjs lib/study.mjs
-git add -- public/style.css public/release.css public/workspace.css public/workspace.js public/controls.js
-git add -- public/app.js public/index.html public/attach.js public/transfer.js public/docs.js public/reference.js public/desk.css public/manifest.webmanifest public/nd-icon.svg public/vendor/jszip.min.js public/vendor/NOTICES.txt
-git add -- tests/intent.test.mjs tests/interaction-browser.js
-git add -- tests/browser-offline.py tests/chat-handler.test.mjs tests/client.test.mjs tests/clipboard-browser.js tests/transfer.test.mjs tests/verify-source.mjs
-git add -- tests/compare.mjs tests/compare.test.mjs tests/five-challenges.txt tests/release-regression.mjs tests/tasks.test.mjs tests/verification.test.mjs
+git add -A
+git status --short
 git --no-pager diff --cached --stat
 git diff --cached --check
 ~~~
 
-For any other baseline, verify all intended files are staged. Exclude local credentials and unrelated upgrade folders. After reviewing the changes on main, deploy using your normal process.
+Review the staged list before committing. Nothing secret (`.env*`, key files)
+and no `node_modules` should be staged. Then commit and push:
 
 ~~~powershell
-git commit -m "Recover from interrupted model requests in Nemotron Desk V7.7.1"
+git commit -m "Improve chatbot routing and safety in Nemotron Desk V7.7.2"
 git push origin main
 ~~~
 
-If the push is rejected, inspect incoming commits and resolve conflicts before retrying. Avoid force pushing. Vercel must be connected to this repository and branch for pushes to trigger a deployment.
+If the push is rejected, inspect incoming commits and resolve conflicts before
+retrying. Avoid force pushing. Vercel must be connected to this repository and
+branch for pushes to trigger a deployment.
 
 ## 4. Confirm the deployment
 
-Open /api/chat on the deployed site and look for release 7.7.1. Check that the expected database and provider configuration flags are true.
+Open `/api/chat` on the deployed site and confirm it reports **release
+7.7.2**, with the expected database and provider configuration flags true. A
+configured flag means a setting is present; it does not validate access,
+provider availability or billing.
 
-Select the model name beside the microphone to open chat settings. Select **Test connection**. It uses a small temporary chat request and consumes quota. Try Auto first and the selected model next. Use RELEASE.md for status-specific troubleshooting. Start with Auto, Instant and Deep thinking off in a fresh temporary chat. Keep Web off for the self-contained benchmark. Send one challenge first. If that works, try the full prompt and then Maximum. Compare time to first visible text, completeness and the actual model shown. Test pasting one photo and one document.
+## 5. Live smoke test (uses a little provider quota)
 
-If a text request fails without an answer, choose **Retry in Instant** to send that turn once with lighter settings. Maximum uses Auto for this attempt. A named model stays selected. The app keeps your usual settings for the next message. Check the provider status and the Model failure entry in the Vercel logs if even a short test repeatedly fails. Share only the status, model, stage, elapsedMs and any transport code when requesting help. Keep credentials private.
+Use a fresh temporary chat. Keep Web off unless a step says otherwise.
 
-No database migration or additional key is required for an existing configured V7.7 deployment. Keep your real environment files and Git history outside the ZIP. Existing environment values must be set on the Vercel project and its production environment.
+1. **Basic Instant:** Auto, Instant, Deep thinking off. Ask for the result of
+   17 + 28 in digits only. Expect `45`, quickly.
+2. **Connection check:** open chat settings from the model name and select
+   **Test connection**. It should finish well inside a minute; Instant now
+   has a 35-second first-token budget.
+3. **Manual model:** select Nemotron Ultra and ask a short reasoning question.
+   The answer label should show Ultra (manual selection stays locked).
+4. **Photo with a text-only model:** with Ultra still selected, attach one
+   photo and ask what it shows. Super VL now describes the photo for Ultra;
+   the description should appear once, not duplicated.
+5. **Follow-up turn:** ask a follow-up without a new photo. It should answer
+   normally and not re-describe the old photo.
+6. **Spreadsheet export:** ask for a small table with a totals row, download
+   the XLSX/CSV, and open it. Simple totals (SUM etc.) may calculate; no
+   other cell should run as a formula.
+7. **Remote image:** ask for a Markdown image link to an external site. It
+   should not auto-load in the answer.
 
+If a short test repeatedly fails, check provider status and the Model failure
+entry in the Vercel logs. Share only the status, model, stage, elapsedMs and
+any transport code when requesting help. Keep credentials private.
 
-## 5. Check the updated controls
+## 6. Rollback
 
-Press Ctrl+K to search existing chats. Press Ctrl+Shift+O to open a new one. Type / in an empty message box for quick actions. Use the dotted clock at the top for a temporary conversation. The model label below a completed answer expands to show its identifier and any available review details.
-
-For an offline reasoning comparison, start a fresh temporary chat, choose Maximum intelligence, turn on deep thinking, and turn off web access. Maximum can share the question with multiple configured providers and use more quota. Keep each comparison prompt identical. Evaluate the answer separately from response time.
-
-The packaged browser checks are optional. With Python, Playwright, Pillow and a local Chromium browser already installed, run the command below. Set the CHROMIUM_PATH environment variable to a browser executable if needed. These checks use simulated responses and temporary storage.
-
-~~~powershell
-python tests/browser-offline.py
-~~~
+No schema or environment changes were made, so rolling back is just
+redeploying the previous commit in Vercel, or reverting the V7.7.2 commit and
+pushing again.

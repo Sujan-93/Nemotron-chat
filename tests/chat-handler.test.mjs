@@ -269,7 +269,7 @@ test('short-form JSON still allows explicitly requested web retrieval, with no a
 });
 test('API release identifier does not expose configuration values',async t=>{
  setup(t);const res=await chat.fetch(new Request('https://example.test/api/chat'));
- const json=await res.json();assert.equal(json.release,'7.7.1');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
+ const json=await res.json();assert.equal(json.release,'7.7.2');assert.doesNotMatch(JSON.stringify(json),/mock-|postgres:\/\//);
 });
 test('strict numeric and letter answers are checked even when a model accepts extra prose',async t=>{
  const j=setup(t);
@@ -370,7 +370,10 @@ for (const [status,advice] of [[401,/API key/],[403,/permissions/],[404,/model I
    const r=await j.send('Hello',{modelPreference:'auto'});
    assert.match(r.problem,new RegExp('HTTP '+status));assert.match(r.problem,advice);
    assert.doesNotMatch(JSON.stringify(r.events),/SECRET|PRIVATE PROMPT|settings\. Retry/);
-   if(status===401)assert.equal(j.calls.length,2);
+   // Access/quota cross provider only; input-too-large never replays;
+   // routine requests try at most two authors.
+   assert.equal(j.calls.length,status===413?1:2,'HTTP '+status+' call count');
+   if([401,403,429].includes(status))assert.deepEqual(j.calls.map(c=>c.params.model),[SUPER,HYDROGEN]);
    assert.equal(new Set(j.calls.map(c=>c.params.model)).size,j.calls.length);
  });
 }
@@ -650,7 +653,7 @@ for(const fault of ['disconnect','silent stream']){
      return fetchWithTimeout.call(this,local,{...init,agent:undefined},timeout,ctrl);
    });
    const realTimer=globalThis.setTimeout;
-   t.mock.method(globalThis,'setTimeout',(fn,ms,...rest)=>realTimer(fn,ms===60000?400:ms,...rest));
+   t.mock.method(globalThis,'setTimeout',(fn,ms,...rest)=>realTimer(fn,ms===45000?400:ms,...rest));
    const r=await j.send('Solve x + 2 = 9. Return JSON only with key answer.',{modelPreference:'auto',web:false});
    assert.deepEqual(seen.filter(x=>x.stream).map(x=>x.model),[ULTRA,HYDROGEN]);
    assert.equal(seen[1].reasoning_effort,'low');

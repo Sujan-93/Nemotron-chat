@@ -151,11 +151,14 @@ const Docs = (() => {
     const sheets = sheetsOf(md);
     if (!sheets.length) throw new Error('This document has no table, so there is nothing to put in a spreadsheet.');
     const wb = XLSX.utils.book_new(), used = new Set();
+    // Model output is untrusted. Only a small aggregate whitelist may become
+    // a live formula; HYPERLINK/WEBSERVICE/external refs etc. stay as text.
+    const safeFormula = x => /^=(?:SUM|AVERAGE|MIN|MAX|COUNT|PRODUCT)\(\s*[A-Z]{1,3}[0-9]+(?::[A-Z]{1,3}[0-9]+)?(?:\s*,\s*[A-Z]{1,3}[0-9]+(?::[A-Z]{1,3}[0-9]+)?)*\s*\)$/i.test(x);
     for (const s of sheets) {
       const ws = XLSX.utils.aoa_to_sheet(s.rows.map((r, i) => r.map(v => {
         const x = v.trim();
         if (i && /^-?\d+(\.\d+)?$/.test(x)) return Number(x);
-        if (i && /^=.+/.test(x)) return { t: 'n', f: x.slice(1) };
+        if (i && safeFormula(x)) return { t: 'n', f: x.slice(1) };
         return v;
       })));
       ws['!cols'] = s.rows[0].map((_, c) => ({ wch: Math.min(60, Math.max(8, ...s.rows.map(r => (r[c] || '').length)) + 2) }));
@@ -201,7 +204,11 @@ const Docs = (() => {
   }
 
   // ---------- Plain formats ----------
-  const csvCell = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const csvCell = v => {
+    // Neutralise spreadsheet formula injection from model-derived text.
+    const safe = /^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v.trim()) ? "'" + v : v;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
   function toCsv(md) {
     const tables = lex(md).filter(t => t.type === 'table');
     if (!tables.length) throw new Error('This document has no table, so there is nothing to put in a CSV file.');
@@ -221,7 +228,7 @@ const Docs = (() => {
     return walk(lex(md)) + '\n';
   }
   const toHtml = (md, name) => {const {body,design:cfg}=NemotronDesign.parse(md);md=body;return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name.replace(/[<&]/g, '')}</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${name.replace(/[<&]/g, '')}</title>
 <style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${cfg.bodySize+3}px/1.7 ${cfg.bodyFont},sans-serif;color:#${cfg.text};background:#${cfg.background}}h1,h2,h3{font-family:${cfg.headingFont},sans-serif;line-height:1.3;color:#${cfg.primary}}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}th{background:#f0f0f0}
 pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-family:Consolas,monospace;font-size:.9em}blockquote{border-left:3px solid #111;margin-left:0;padding-left:14px;color:#444}</style></head>
@@ -231,7 +238,7 @@ pre{background:#f5f5f5;padding:14px;overflow-x:auto;border-radius:8px}code{font-
   // ---------- Previews ----------
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text || '' });
   const colName = i => { let n = '', k = i + 1; while (k) { n = String.fromCharCode(65 + (k - 1) % 26) + n; k = Math.floor((k - 1) / 26); } return n; };
-  const safe = md => {if(globalThis.marked&&globalThis.DOMPurify)return DOMPurify.sanitize(marked.parse(md,{gfm:true}));const pre=document.createElement('pre');pre.textContent=md;return pre.outerHTML;};
+  const safe = md => {if(globalThis.marked&&globalThis.DOMPurify)return DOMPurify.sanitize(marked.parse(md,{gfm:true}),{FORBID_TAGS:['img','iframe','object','embed','form']});const pre=document.createElement('pre');pre.textContent=md;return pre.outerHTML;};
 
   function gridOf(rows) {
     const wrap = el('div', 'gridWrap'), t = el('table', 'grid'), head = el('tr');

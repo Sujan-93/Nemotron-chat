@@ -1,40 +1,21 @@
-Nemotron Desk V7.7.1
+Nemotron Desk V7.7.2
 19 December 2026
-Offline release validation on Linux using Node 24.24.0 and npm 11.21.3
+Offline validation on Linux using Node 24.22.1 and npm 10.9.4
 
 Package checks
-PASS 54 JavaScript files, 3 inline scripts, 4 JSON files
-PASS 94 installed package versions compared with the lockfile
-PASS npm ls --offline --all and npm run build
-PASS npm run verify with 199 Node tests and 82 additional regression checks
-PASS no test failures, skips or cancellations
-PASS repeated verification on the working tree, a clean extraction and a V7.7 overlay with simulated Windows CRLF endings
-PASS offline five-challenge preview
-PASS missing-dependency path prints npm ci instructions
-PASS Git staging simulation against V7.7
-PASS archive integrity, case-insensitive path uniqueness, source equality and credential pattern scan
-
-Recovery tests
-PASS local SDK over HTTP with a dropped socket and a stalled response body
-PASS interrupted Ultra followed by a successful direct backup with the original five challenges
-PASS one interrupted connection and three timeouts end with one user-visible failure
-PASS manual selection and single retry limit, hidden reasoning grace, empty pings and final stop
-PASS incomplete hidden response replaced, visible partial answer never combined with a new author
-PASS filtered requests stop fallback, authorization failures exclude rejected accounts from general review
-PASS private prompt and raw exception text excluded from new failure diagnostics
-
-Browser checks
-PASS 62 reduced-motion and 13 normal-motion runs at nine viewport sizes combined
-PASS one-turn Instant retry on Maximum and a named model, retained settings, temporary chat privacy,
-     image and text attachments, protection of draft text, repeated click and single-turn replacement
-PASS normal retry, sidebar, keyboard controls, workspace, responsive layout and clipboard fixtures
-The browser checks used a QtWebEngine 5.15.2 embedded Chromium 83 build, the offline HTML fixture,
-local DOM checks and compatibility shims. The tests simulated file, clipboard and microphone inputs.
-No physical device, Safari, native Windows or production browser session was tested.
+PASS dependencies installed from the lockfile (94 packages, install scripts disabled)
+PASS npm run verify: 55 JavaScript files, 3 inline scripts, 4 JSON files,
+     94 installed package versions compared with the lockfile
+PASS 202 Node tests and 82 additional regression checks, no failures
+PASS new fallback-matrix tests (tests/recovery.test.mjs): deterministic
+     rejections never replay; 401/403/429 cross provider only; transient
+     failures still recover
+PASS model roster tests: legacy Super and Nano vision helper removed;
+     candidates contain only Super VL, Ultra and Kimi on the NVIDIA side
 
 Limits
-The installed dependency tree was reused after version checks. No online npm install was performed.
-Network tests used local HTTP fixtures or simulated providers. Databases, web retrieval and image
-generation were simulated. No API keys, hosted models or production deployment were used.
-These checks measure recovery behavior and routing. They do not measure live provider speed,
-availability or benchmark accuracy. Use UPGRADE.md for the deployment smoke test.
+Providers, database, search and image generation were mocked/simulated.
+No live provider keys, production deployment, physical device or Safari
+session was tested. These checks do not measure live model quality,
+provider availability or latency. Use the deployment smoke test in
+UPGRADE.md after deploying.

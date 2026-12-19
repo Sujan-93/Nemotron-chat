@@ -1,3 +1,19 @@
+# Nemotron Desk V7.7.2
+
+Chatbot-focused update; sync is unchanged. See CHANGES-V7.7.2.md for the
+full list. Highlights: the dead legacy Super model and the duplicate Nano
+vision helper are removed (Super VL now describes photos for Ultra); Auto
+fallback no longer replays filtered/input errors and treats access/quota
+failures as provider-scoped; Instant has a 35-second first-token budget;
+routine requests try at most two authors; remote Markdown images no longer
+auto-load; generated spreadsheets keep only simple aggregate formulas live.
+
+Open /api/chat after deployment and confirm release 7.7.2, then run the live
+smoke test in UPGRADE.md. The V7.7.1 notes below remain for reference only;
+install and deployment instructions are in UPGRADE.md.
+
+---
+
 # Nemotron Desk V7.7.1
 
 Start with UPGRADE.md. This version keeps the existing provider IDs, PostgreSQL schema and dependency lockfile. No new service is required.
@@ -23,7 +39,7 @@ Open chat settings from the model name and select **Test connection**. This send
 
 | Result | What to check |
 | --- | --- |
-| Site or settings look old | Open /api/chat and confirm release 7.7.1. Check the Vercel production deployment, project root and branch. Reload the page. |
+| Site or settings look old | Open /api/chat and confirm release 7.7.2. Check the Vercel production deployment, project root and branch. Reload the page. |
 | HTTP 401 or 403 before chatting | Check the private workspace key and any deployment access controls. |
 | Provider HTTP 401 or 403 | Verify NVIDIA_API_KEY for NVIDIA-hosted models or GEMINI_API_KEY / GOOGLE_API_KEY for Gemini and your model permissions in the production environment. Redeploy after changing variables. |
 | Provider HTTP 404 or 410 | Check the exact model ID and its availability on the configured endpoint. |

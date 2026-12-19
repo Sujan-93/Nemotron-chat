@@ -10,13 +10,13 @@ import * as tasks from '../lib/tasks.mjs';
 import * as recovery from '../lib/recovery.mjs';
 globalThis.ndHarness={recovery,study,providers,actualReview,verification,tasks};
 const stubs=`
-const {diagnose,failureText,startBudget}=globalThis.ndHarness.recovery;
+const {diagnose,failureText,startBudget,fallbackPolicy}=globalThis.ndHarness.recovery;
 const {numberedTasks,selfContained,externalRequest,sourceIntentText,webForbidden,workPlan,planHints}=globalThis.ndHarness.tasks;
 const {taskType, taskGuide, reviewCandidates}=globalThis.ndHarness.verification;
 const { HYDROGEN, providerClient, makeProviderClient }=globalThis.ndHarness.providers;
 const { studyPlanFor, studyInstructions, accuracyPolicyFor, unitNumber }=globalThis.ndHarness.study;
 const KIMI='moonshotai/kimi-k3.1-pro';const NVIDIA_MODELS=['nvidia/nemotron-3.5-super-vl-120b-a12b','nvidia/nemotron-3-ultra-550b-a55b',KIMI];
-const nvidiaLabel=x=>x;const nvidiaImages=()=>true;const nvidiaOptions=()=>({});const preferredModel=({selection,routed})=>selection==='auto'?routed:selection;const modelCandidates=x=>[...new Set([x,...NVIDIA_MODELS,'nvidia/nemotron-3-super-120b-a12b'])];
+const nvidiaLabel=x=>x;const nvidiaImages=()=>true;const nvidiaOptions=()=>({});const preferredModel=({selection,routed})=>selection==='auto'?routed:selection;const modelCandidates=x=>[...new Set([x,...NVIDIA_MODELS])];
 const OpenAI=globalThis.FakeOpenAI;const waitUntil=()=>{};const storeDecks=async()=>{};const instructionPolicy='';const needsQualityReview=()=>false;const reviewAnswer=globalThis.ndHarness.actualReview;
 const ownerOf=()=> 'local-check';const readJSON=r=>r.json();const rateLimit=async()=>{};const workspaceContext=async()=>({memories:[],docs:[]});const metric=async()=>null;const modes={auto:'',study:'',research:'',agent:'',collaborate:''};const SYSTEM_EVIDENCE='';const validId=()=>false;const clip=(x,n)=>String(x).slice(0,n);const researchPlan=async()=>({steps:[],queries:[]});const searchMany=async()=>({sources:[],errors:[]});const complete=async()=>({text:''});const auditCitations=()=>({missing:false,unknown:[]});const evidenceBlock=JSON.stringify;const researchInstructions='';`;
 // Artificial examples only: these do not establish the accuracy of a real academic framework.
@@ -218,7 +218,7 @@ await routed.chat.completions.create({model:superModel,chat_template_kwargs:{ena
 assert.equal(providerCalls[0].provider,'Google');assert.equal(providerCalls[0].params.reasoning_effort,'high');assert.equal('chat_template_kwargs' in providerCalls[0].params,false);assert.equal(providerCalls[1].provider,'NVIDIA');assert.ok(providerCalls[1].params.chat_template_kwargs);console.log('OK V6 provider isolation and Google-specific parameters');
 await assert.rejects(m.providerClient(spy('NVIDIA'),null).chat.completions.create({model:hydrogen}),/not configured/);console.log('OK missing Google credentials fail without routing to NVIDIA');
 process.env.GEMINI_API_KEY='mock-google';
-const team=m.collaborationModels(superModel,'collaborate',true,false,null);assert.equal(team.length,3);assert.ok(team.includes(hydrogen));assert.ok(!team.includes(superModel));assert.equal(m.collaborationModels(superModel,'instant',true,false,null).length,0);assert.equal(m.collaborationModels(superModel,'auto',false,false,null).length,0);assert.equal(m.collaborationModels(superModel,'collaborate',true,false,{}).length,0);console.log('OK maximum intelligence uses three distinct contributors; instant and strict format skip ensemble');
+const team=m.collaborationModels(superModel,'collaborate',true,false,null);assert.equal(team.length,3);assert.ok(team.includes(hydrogen));assert.ok(!team.includes(superModel));assert.equal(m.collaborationModels(superModel,'instant',true,false,null).length,0);assert.equal(m.collaborationModels(superModel,'auto',false,false,null).length,0);assert.equal(m.collaborationModels(superModel,'auto',true,false,null).length,1);assert.equal(m.collaborationModels(superModel,'collaborate',true,false,{}).length,0);console.log('OK maximum intelligence uses three distinct contributors; instant and strict format skip ensemble');
 const parallel={chat:{completions:{create:async req=>{if(req.model===hydrogen){const e=Error('503');e.status=503;throw e;}return json('independent analysis');}}}};
 const drafts=await m.collectModelDrafts(parallel,team,[{role:'user',content:'question'}],signal,5000);assert.equal(drafts.length,2);assert.ok(drafts.every(x=>x.model!==hydrogen));console.log('OK collaboration retains successful drafts when a provider fails');
 check('image generation/editing bypass text routing',()=>{assert.equal(m.imageIntent('Create an image of a mountain'), 'generate');assert.equal(m.imageIntent('Edit this image: change background',true),'edit');assert.equal(m.imageIntent('Explain how to generate an image'),null);});
@@ -241,7 +241,9 @@ check('source requests, fresh facts, files, strict output and deep questions ret
 });
 check('manual model lock, independent provider timeout budget, no accidental substitution',()=>{
  assert.deepEqual(m.answeringModels(hydrogen,superModel,false,{}),[hydrogen]);
- assert.equal(m.firstResponseBudget(hydrogen,true,true),120000);
+ assert.equal(m.firstResponseBudget(hydrogen,true,false),120000);
+ assert.equal(m.firstResponseBudget(hydrogen,true,true),35000);
+ assert.equal(m.firstResponseBudget(hydrogen,true,false,true),35000);
  assert.equal(m.firstResponseBudget(hydrogen,false,true),35000);
  assert.match(m.providerFailure(hydrogen,Error('Request timed out')),/manual model selection was respected/);
 });
